@@ -109,9 +109,10 @@ Deployed on 12 Dec 2026. The record is [`off-chain/src/deployments/preprod.json`
 
 | Script | Hash / policy ID | Address |
 |---|---|---|
-| `coral_guard`: withdraw-0 spender (script hash, reward address) | `b83f7ee8bc6e5c35c9e994ebb477af5eee5d8779d8d9260c01d711b4` | `stake_test17zur7lhgh3h9cdwfax2whdrh4a0wuhv808vdjfsvq8t3rdq6pe90a` |
-| Smart wallet (contracts-library): script hash and wallet NFT policy | `fd7ded491c735a3ef7d663bb2933fcea2048bd7003efb67e2a717ca7` | `addr_test1wr7hmm2fr3e450hh6e3mk2fnln4zqj9awqp7ldn79fchefcj3ps9z` |
-| Members Settings (contracts-library): policy | `90413a10b92f0ef7d2280d8a4e9df364f4981abe6fc48a9d5700fa06` | `addr_test1wzgyzwsshyhsaa7j9qxc5n5a7dj0fxq6hehufz5a2uq05psw7289e` |
+| `coral_guard`: withdraw-0 spender (script hash, reward address) | `2f0b7ad66b9101504d92e0278da5fc57b37e5b828a80b21601274550` | `stake_test17qhsk7kkdwgsz5zdjtsz0rd9l3tmxljms29gpvskqyn525qdw6kes` |
+| Smart wallet (contracts-library): script hash and wallet NFT policy | `91733719cb19e88d7b0c92128ed4ee987dec774f1c32e30cd19f4f0f` | `addr_test1wzghxdceevv73rtmpjfp9rk5a6v8mmrhfuwr9ccv6x057rc7krw65` |
+| Members Settings (contracts-library): policy | `09290bc2f891a57b8389aac523ccb4f92cb22c470d9b5f8e78a2b69d` | `addr_test1wqyjjz7zlzg627ur3x4v2g7vknujev3vguxekhuw0z3td8gxasdct` |
+| Deposit allow-list (contracts-library `asset_deposit_allow_list`): depositor (script hash, reward address) | `99021733706984d42a4f4ad1bcec85726c293924073c9ca28ce28642` | `stake_test17zvsy9enwp5cf4p2fa9dr08vs4exc2feysrne89z3n3gvssz3ckyv` |
 | `mock_stable`: demo USDA, DJED, USDM (policy; its address holds the reference scripts) | `460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973` | `addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5` |
 | `coral_feed`: demo price feed NFTs (policy; the feeds sit at the operator's address) | `a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423` | `addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q` |
 
@@ -127,22 +128,22 @@ Earlier wallets, made before later guard fixes, are recorded in [`preprod-v1.jso
 
 ### A depeg, run on preprod
 
-The demo wallet held 1,000 test USDA and 1,000 test DJED, with its depeg line at $0.97. The operator moved the demo USDA feeds to $0.90, and the keeper key (co-signing with the public open-keeper key) did the rest. Each payout went to the owner's address.
+The demo wallet held 1,000 test USDA and 500 test DJED, with its depeg line at $0.97. The operator moved the demo USDA feeds to $0.90, and the keeper key (co-signing with the public open-keeper key) did the rest. Each payout went to the owner's address.
 
 | Step | What the guard allowed | Transaction |
 |---|---|---|
-| USDA falls to $0.90 | operator update of both sources | [`6f5054ece3…`](https://preprod.cardanoscan.io/transaction/6f5054ece38e1e97854868b7cdcd277094330545ddf83a526e775e21639d9a41) |
-| Arm | both sources below the line; nothing leaves | [`4a934b7e43…`](https://preprod.cardanoscan.io/transaction/4a934b7e4321b33ba92206406ca32cf612ebccc75ccf739215624ef51ede8a4a) |
-| Swap out 500 USDA | 500 USDA out, at least 447.57 USDM to the owner (discount 0.54%) | [`cb8d5711e6…`](https://preprod.cardanoscan.io/transaction/cb8d5711e6aea3b7cec681203b30a3d8bb4c7a762d78aedd7e78e04a732612e8) |
-| Swap out 250 USDA | 250 USDA out, half of what was left, at least 220.93 USDM (discount 1.81%) | [`8d9d2bbac2…`](https://preprod.cardanoscan.io/transaction/8d9d2bbac28f6721adc6f9bcb82f37e411c692c56ec89dd26130deed3f4a1cd3) |
-| Swap out 125 USDA | 125 USDA out, at least 109.13 USDM (discount 3.00%, the cap) | [`6d3f9feac5…`](https://preprod.cardanoscan.io/transaction/6d3f9feac5d0f207072b498e7d3e0343f18e3e4eab78cec65c49d05e147b0d3b) |
-| USDA back to $1 | operator update | [`977db47307…`](https://preprod.cardanoscan.io/transaction/977db47307a64fef0aafe46ac79955fea2f0e780f38db1a1930475399d4cdb28) |
-| Disarm | both sources above the line | [`bc3388e06f…`](https://preprod.cardanoscan.io/transaction/bc3388e06f00490ca189361c5173ab659b2261de8c25dc55232665ae48baed1d) |
-| Owner withdraws 100 DJED | owner signature; the guard steps aside | [`b2c7303982…`](https://preprod.cardanoscan.io/transaction/b2c7303982ba28bb3bc14f8eb95b1c04bebaa4907c26e8a2aa7d231bff51a335) |
+| USDA falls to $0.90 | operator update of both sources | [`8846912eae…`](https://preprod.cardanoscan.io/transaction/8846912eae62a4faeee30fa7038ad73f6c10da4c5d439f107581d6328cdf740e) |
+| Arm | both sources below the line; nothing leaves | [`3a9c25393c…`](https://preprod.cardanoscan.io/transaction/3a9c25393c0fa1321e67db95886e5641e9761d61a43cf7d6bf4c69285912f893) |
+| Swap out 500 USDA | 500 USDA out, at least 447.66 USDM to the owner (discount 0.52%) | [`2d78041ed2…`](https://preprod.cardanoscan.io/transaction/2d78041ed250379aba5c89e7ce37ef829e37c17b5a0fb34296a05d6841c6a967) |
+| Swap out 250 USDA | 250 USDA out, half of what was left, at least 220.8375 USDM (discount 1.85%) | [`7b6d1687e6…`](https://preprod.cardanoscan.io/transaction/7b6d1687e6d8638118bc56cae0fcb43981f78ee317f84d964735417cf80b444a) |
+| Swap out 125 USDA | 125 USDA out, at least 109.125 USDM (discount 3%, the cap) | [`cc2bce0815…`](https://preprod.cardanoscan.io/transaction/cc2bce08153f7f3374471405175971d41ff852e2424e4df93c55b2c28d89a9fc) |
+| USDA back to $1 | operator update | [`f5a92ba486…`](https://preprod.cardanoscan.io/transaction/f5a92ba4865450c5fd270a649775063570d578038683a468e96b616a74a6070d) |
+| Disarm | both sources above the line | [`1319fec60b…`](https://preprod.cardanoscan.io/transaction/1319fec60b5e11489b7aa0b3bf7eff929306394a0548b92601335c5c72c2033b) |
+| Owner withdraws 100 DJED | owner signature; the guard steps aside | [`13f3ca54a3…`](https://preprod.cardanoscan.io/transaction/13f3ca54a3ebac4c1801109da5b7f35ad318ae2a2e3929d75f1c6a688b2b17bd) |
 
-The arm delay was 2 minutes and each window 10 minutes. Each new window opened at the previous swap's upper validity bound, and the discount rose from 0.54% to its 3% cap over the 30-minute auction.
+The arm delay was 2 minutes and each window 10 minutes. Each new window opened at the previous swap's upper validity bound, and the discount rose from 0.52% to its 3% cap over the 30-minute auction.
 
-Setup: owner and keeper funded by the operator [`695153464…`](https://preprod.cardanoscan.io/transaction/695153464977175fd1d68d1ee3c5b26cfebb7824d985afb1b3a9dbd2ac130a4a) and [`0053ebc631…`](https://preprod.cardanoscan.io/transaction/0053ebc63171cbddeff7166e1ab68b1620d8e246f2d1159fdaf5bb0a95c62d95), Settings and wallet reference script [`6b466e4ad1…`](https://preprod.cardanoscan.io/transaction/6b466e4ad1250f3aaf791165cb8510e52c6202269b33370a93b5abaf51453019), guard reference script [`6fa501bd84…`](https://preprod.cardanoscan.io/transaction/6fa501bd840b5779cb0c53256d263a899e5912962a3ea35c5f37fc95369225ab), wallet mint and guard registration [`6e394497bc…`](https://preprod.cardanoscan.io/transaction/6e394497bcc9ce185ca65ee3a3163894877adf3e5ef18284ffc71f0763173ee3). The demo coins and feeds were deployed earlier in [`db5589cefa…`](https://preprod.cardanoscan.io/transaction/db5589cefa8432daecc9773ece33a781de6daa7e399f892342a464948f4e9df5).
+Setup: owner and keeper funded by the operator [`89760f51bb…`](https://preprod.cardanoscan.io/transaction/89760f51bb48bc03798602a548292f6eb7978d5d84cd0f8f6b358b8a023b6683) and [`e0afb0c4a4…`](https://preprod.cardanoscan.io/transaction/e0afb0c4a4eaf246cc7c4dc5cea0b71364998e36458618deb650c38a9078fd47), Settings and wallet reference script [`b3851619d3…`](https://preprod.cardanoscan.io/transaction/b3851619d391e6d0b1dd269d95dfe4f8c233a37fd906c22f4b22115083a23fc6), guard reference script [`af7621054c…`](https://preprod.cardanoscan.io/transaction/af7621054c69117f50ee4e272dc1bf5c326fb311024eb15bdb0b2a6ba731e9a6), wallet mint with the guard and the deposit allow-list registered [`49513d3544…`](https://preprod.cardanoscan.io/transaction/49513d35447cda6aebbf9b210dffac8b71a89bd6575c2e64de2f6e7e24316187). The demo coins and feeds were deployed earlier in [`db5589cefa…`](https://preprod.cardanoscan.io/transaction/db5589cefa8432daecc9773ece33a781de6daa7e399f892342a464948f4e9df5).
 
 ## Repository layout
 

@@ -95,6 +95,7 @@ function printAddresses(network: string) {
       ["`coral_guard`: withdraw-0 spender (script hash, reward address)", s.guardHash, serializeRewardAddress(s.guardHash, true, dep.wallet.networkId)],
       ["Smart wallet (contracts-library): script hash and wallet NFT policy", s.walletHash, s.walletAddress],
       ["Members Settings (contracts-library): policy", s.settingsPolicy, s.settingsAddress],
+      ["Deposit allow-list (contracts-library `asset_deposit_allow_list`): depositor (script hash, reward address)", s.depositorHash, serializeRewardAddress(s.depositorHash, true, dep.wallet.networkId)],
     );
   }
   console.log("| Script | Hash / policy ID | Address |\n|---|---|---|");

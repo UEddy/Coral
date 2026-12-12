@@ -28,7 +28,7 @@ Cardano stablecoins have depegged several times. USDA fell to $0.945 in January 
 
 Selling in a hurry costs money too. In November 2025 a holder swapped into USDA through a pool of about $1.9 million and lost more than $6 million to slippage. With about $57 million in Cardano stablecoins in total, one large exit can do more damage than the depeg. Coral leaves early, in slices, at a price two sources agree on.
 
-The name comes from reefs, which break waves before they reach the shore. The full story, including how I chose the idea, is in [STORY.md](STORY.md).
+The name comes from reefs, which break waves before they reach the shore. The full story is in [STORY.md](STORY.md).
 
 ## How Coral works
 

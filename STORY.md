@@ -16,12 +16,6 @@ That one trade explains most of Coral's design. Cardano's stablecoin market is s
 
 I tested that against five real depegs. In a pool the size of that USDA pool, selling 1 million coins in one swap at a $0.97 line kept 46 to 47% of their value. Coral, which lets a keeper take only what it can resell there within its discount, kept 72% through the UST collapse and 95% or more in the depegs that recovered. The tables are in [`off-chain/replay/RESULTS.md`](off-chain/replay/RESULTS.md).
 
-## What I looked for and didn't find
-
-Before writing code I went through what other teams in this hackathon were building (vesting, escrow, savings circles and AI-agent wallets were already crowded) and through Cardano's own failures: exploits, oracle questions, thin liquidity and the depegs above. I searched for an automatic depeg exit for Cardano stablecoin holders and found none on chain. The options were to watch the price yourself, hand your keys to a bot, or move your coins to an exchange.
-
-ContractsLibrary's smart wallet made a fourth option possible. A wallet can register spender scripts that run on each spend, so a rule can live inside the wallet itself, where the owner's funds already are.
-
 ## The rules, and why each one is there
 
 - **Two price sources must agree.** One wrong oracle reading should never move money. Coral reads a Charli3-style feed and an Orcfax-style feed, both must be fresh, and they must agree within 1%.

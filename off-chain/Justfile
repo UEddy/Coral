@@ -57,5 +57,9 @@ keeper-loop: _install
 withdraw coin amount: _install
     npx tsx src/cli.ts withdraw {{coin}} {{amount}}
 
+# Replay real depeg price histories (replay/data) through Coral and two baselines.
+replay: _install
+    npx tsx src/replay.ts
+
 clean:
     @rm -rf node_modules dist

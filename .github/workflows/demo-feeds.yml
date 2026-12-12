@@ -78,4 +78,5 @@ jobs:
           USDM: ${{ inputs.usdm || '1' }}
         run: |
           npm ci --no-fund --no-audit --loglevel=error
+          npm run bundle-blueprint
           npx tsx src/cli.ts market "$USDA" "$DJED" "$USDM"

@@ -1,0 +1,24 @@
+# Frontend component (Vite + React) — the Coral web app on Cardano preprod
+# Part of coral
+#
+# It imports the off-chain library (../off-chain, built by its `just build`),
+# which carries the blueprint and the published preprod deployment. Provider
+# settings go in .env.local (see .env.example); Koios needs no key.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @if [ ! -f ../off-chain/dist/index.js ]; then just -f ../off-chain/Justfile build; fi
+
+# Type-check and bundle into dist/.
+build: _install
+    @npm run --silent build
+
+test: _install
+    @npm run --silent test
+
+# Serve the app on http://localhost:5173 against preprod.
+dev: _install
+    npm run dev
+
+clean:
+    @rm -rf node_modules dist

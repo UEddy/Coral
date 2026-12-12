@@ -72,7 +72,7 @@ import { coralFeedScript, coralGuardScript, mockStableScript, scriptAddress, scr
 
 export type OutRef = { txHash: string; outputIndex: number };
 
-/** What every call needs: how to read and submit, and the network to build for. */
+/** What each call needs: how to read and submit, and the network to build for. */
 export type CoralContext = {
   provider: IFetcher & ISubmitter;
   network: NetworkInput;
@@ -179,6 +179,29 @@ export function demoPricedAsset(d: DemoDeployment, coin: DemoCoin, threshold: Ra
   };
 }
 
+/**
+ * The guard configuration of the demo: USDA and DJED watched at $0.97, USDM as
+ * the haven (healthy at $0.99 or more), 2 min arm delay, half the balance per
+ * 10 min window, a 0.5% to 3% discount over 30 min. See spec/coral.md.
+ */
+export function demoGuardConfig(d: DemoDeployment, ownerKeyHash: string): GuardConfig {
+  return {
+    owner: { kind: "key", hash: ownerKeyHash },
+    harbor: { kind: "key", hash: ownerKeyHash },
+    watched: [demoPricedAsset(d, "USDA", r(97, 100)), demoPricedAsset(d, "DJED", r(97, 100))],
+    havens: [demoPricedAsset(d, "USDM", r(99, 100))],
+    armDelay: 120_000,
+    maxValidity: 600_000,
+    maxFeedAge: 3_600_000,
+    toleranceBps: 100,
+    fillBps: 5_000,
+    fillWindow: 600_000,
+    discountMinBps: 50,
+    discountMaxBps: 300,
+    auctionLen: 1_800_000,
+  };
+}
+
 /** USD prices of the demo coins and of ADA. */
 export type Market = Record<DemoCoin | "ADA", Rational>;
 
@@ -199,7 +222,7 @@ export function demoFeedDatum(name: DemoFeed, market: Market, now: number, ttlMs
 
 export const r = (num: number | bigint, den: number | bigint = 1): Rational => ({ num: BigInt(num), den: BigInt(den) });
 
-/** Every coin at $1, ADA at $0.45. */
+/** All coins at $1, ADA at $0.45. */
 export const CALM_MARKET: Market = { USDA: r(1), DJED: r(1), USDM: r(1), ADA: r(45, 100) };
 
 /**
@@ -258,7 +281,7 @@ export async function fetchDemoFeeds(ctx: CoralContext, d: DemoDeployment): Prom
   return out;
 }
 
-/** Publish a new market observation to every demo feed (operator-signed). */
+/** Publish a new market observation to all seven demo feeds (operator-signed). */
 export async function updateDemoFeeds(
   ctx: CoralContext,
   operator: TxWallet,
@@ -290,7 +313,7 @@ export async function sendCoins(
 // ------------------------------------------------------------ guarded wallet
 
 /**
- * Everything that determines a guarded wallet. Persist it: the scripts,
+ * All that determines a guarded wallet. Persist it: the scripts,
  * addresses and the guard are all derived from it.
  */
 export type GuardedWalletSpec = {
@@ -458,7 +481,7 @@ function refSource(ref: OutRef, hash: string) {
 }
 
 function requireRefs(spec: GuardedWalletSpec) {
-  if (!spec.refs) throw new Error("the wallet's reference scripts are not known yet (run the setup step first)");
+  if (!spec.refs) throw new Error("the wallet's reference scripts are missing (run the setup step first)");
   return spec.refs;
 }
 
@@ -569,7 +592,7 @@ export function addAssets(base: Asset[], extra: Asset[]): Asset[] {
 
 // ------------------------------------------------------------ observing prices
 
-/** Every feed a guard reads, deduplicated. */
+/** The feeds a guard reads, deduplicated. */
 export function configFeeds(config: GuardConfig): Feed[] {
   const all = [...config.watched, ...config.havens].flatMap((a) =>
     a.sources.flatMap((s) => (s.quote ? [s.primary, s.quote] : [s.primary])),
@@ -602,7 +625,7 @@ export function assetQuorum(config: GuardConfig, asset: PricedAsset, obs: Observ
   return quorumOf(asset, readings, upper, config.maxFeedAge, config.toleranceBps);
 }
 
-/** The latest upper bound at which every reading is still fresh. */
+/** The latest upper bound at which all readings are still fresh. */
 export function freshUntil(config: GuardConfig, obs: Observation): number {
   let until = Number.MAX_SAFE_INTEGER;
   for (const { reading } of obs.values()) {

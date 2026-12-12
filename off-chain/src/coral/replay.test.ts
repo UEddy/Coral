@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import { REPLAY_PROFILE, replay, type Series } from "./replay.js";
+import { INCIDENTS } from "./incidents.js";
+import { REPLAY_PROFILE, replay } from "./replay.js";
 
-const load = (name: string) => JSON.parse(readFileSync(`replay/data/${name}.json`, "utf-8")) as Series;
+const load = (name: string) => INCIDENTS.find((s) => s.name === name)!;
 
 describe("incident replay", () => {
   it("keeps most of the value through the UST collapse", () => {

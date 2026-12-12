@@ -6,8 +6,8 @@
 //   node scripts/set-env.mjs --clear    # blank them out again (used by `clean`)
 //
 // The write is idempotent: existing keys are replaced in place (no duplicate
-// lines accumulate across repeated `just dev` runs); every other line in the
-// .env — CARDANO_NETWORK, comments, blanks — is preserved untouched.
+// lines accumulate across repeated `just dev` runs); all other lines in the
+// .env — CARDANO_NETWORK, comments, blanks — are preserved untouched.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

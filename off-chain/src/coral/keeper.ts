@@ -87,7 +87,7 @@ export async function decide(p: {
       return { kind: "evacuate", watchIx: ix, havenIx: hix, quote };
     }
   }
-  return waiting ?? { kind: "idle", reason: "every watched coin is calm or settled" };
+  return waiting ?? { kind: "idle", reason: "the watched coins are calm or settled" };
 }
 
 /** Build the transaction for a decision (unsigned; sign with the keeper and the open-keeper key). */

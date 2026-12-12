@@ -54,7 +54,7 @@ function fail(msg) {
 const fileEnv = readEnv(envPath);
 const indexerUrl = (process.env.INDEXER_URL ?? fileEnv.INDEXER_URL ?? "").trim();
 
-// When set, a devnet is mandatory: every graceful skip below becomes a hard
+// When set, a devnet is mandatory: each graceful skip below becomes a hard
 // failure. The end-to-end CI smoke test sets this so a pass proves the seam
 // actually ran (see scripts/devnet-test.sh).
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";

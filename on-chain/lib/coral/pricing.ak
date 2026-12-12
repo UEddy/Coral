@@ -1,4 +1,4 @@
-//// Integer-only price arithmetic for Coral. Every rounding choice favours the
+//// Integer-only price arithmetic for Coral. Each rounding choice favours the
 //// wallet owner: required payouts round up, discounts round down.
 
 use aiken/math

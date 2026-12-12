@@ -137,7 +137,7 @@ pub fn is_fresh(reading: Reading, upper: Int, max_age: Int) -> Bool {
   }
 }
 
-/// One source's USD price, failing unless every feed in it is fresh.
+/// One source's USD price, failing unless all its feeds are fresh.
 pub fn source_price(
   self: Transaction,
   source: PriceSource,

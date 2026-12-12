@@ -2,7 +2,7 @@
 //// directly. The validator in `validators/coral_guard.ak` is a thin wrapper.
 ////
 //// Coral is a delegated spender of a ContractsLibrary smart wallet: the
-//// wallet runs it (withdraw-0) on every `Spend`, alongside the base M-of-N
+//// wallet runs it (withdraw-0) on each `Spend`, alongside the base M-of-N
 //// signature floor, and keeps Coral's state in its datum under Coral's hash.
 
 use aiken/collection/list
@@ -114,7 +114,7 @@ pub fn wallet_output(
   output
 }
 
-/// Everything that left the wallet in this transaction.
+/// All the value that left the wallet in this transaction.
 pub fn outflow(input: Output, output: Output) -> Assets {
   assets.merge(input.value, assets.negate(output.value))
 }

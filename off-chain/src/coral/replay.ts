@@ -1,5 +1,5 @@
 // Replay a real price history through Coral's rules, next to two baselines:
-// holding, and a stop-loss that sells everything at the depeg line. Coral is
+// holding, and a stop-loss that sells the whole balance at the depeg line. Coral is
 // simulated with the same evacuation arithmetic the keeper uses
 // (`quoteEvacuation`, which mirrors the validator), one keeper action per
 // price point. Browser-safe.

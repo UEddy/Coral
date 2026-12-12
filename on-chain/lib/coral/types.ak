@@ -62,7 +62,7 @@ pub type PricedAsset {
 pub type GuardConfig {
   /// May spend freely (the Owner branch).
   owner: Credential,
-  /// Receives the haven coin on every evacuation. A plain credential (key or
+  /// Receives the haven coin on each evacuation. A plain credential (key or
   /// script address), never a smart-wallet address.
   harbor: Credential,
   watched: List<PricedAsset>,

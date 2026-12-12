@@ -38,7 +38,7 @@ Off-chain mirror: `off-chain/src/coral/*.ts`.
 
 ## How it composes with the smart wallet
 
-The smart wallet (contracts-library-aiken v0.2.0) runs every script in its
+The smart wallet (contracts-library-aiken v0.2.0) runs each script in its
 datum's `spenders` map on each `Spend`, as a withdraw-0. It also requires:
 
 - `m`-of-`n` member signatures, where the members live in a Settings UTxO
@@ -125,7 +125,7 @@ One forged, stale or lagging source can therefore neither arm nor evacuate.
 
 ## Redeemer (`GuardAction`) and rules
 
-Every keeper action requires a finite validity window `[lower, upper]` with
+Each keeper action requires a finite validity window `[lower, upper]` with
 `upper − lower ≤ max_validity`. It may change only its own state entry,
 exactly as stated below.
 
@@ -156,7 +156,7 @@ exactly as stated below.
 2. The watched coin is impaired (`whi = high`) and the haven is healthy
    (`hlo = low`).
 3. The only value leaving the wallet is `q > 0` of the watched coin. Lovelace
-   and every other asset are unchanged.
+   and all other assets are unchanged.
 4. **Rate limit.** If `lower ≥ window_start + fill_window`, a new window
    starts at `lower`, its base is the wallet's balance of the coin, and
    `filled = q`. Otherwise `filled += q`. It is required that
@@ -182,7 +182,7 @@ The members list must hold verification-key hashes, and the threshold must be
 at least 1. So a "permissionless keeper" is a published key: the sha-256 of
 `coral/open-keeper/v1`. Its hash is `2879def065a949a3ae94299259f995887469c45a52c87df36f14d441`;
 see `OPEN_KEEPER` in `off-chain/src/coral/client.ts`. Because it is a
-member, it satisfies the wallet's signature check. Everything else the
+member, it satisfies the wallet's signature check. Anything else the
 transaction does is checked by Coral's withdraw-0 against the rules above.
 Never send funds to the open-keeper key's addresses.
 
@@ -207,7 +207,7 @@ only has a `mint` handler, so nothing there can ever be spent.
 1. Arm and Disarm move no value.
 2. An evacuation moves only the impaired coin, never more than
    `fill_bps` of the window's base per window.
-3. Every evacuated unit is paid for, in the same transaction, at or above
+3. Each evacuated unit is paid for, in the same transaction, at or above
    the guard's conservative price less at most `discount_max_bps`.
 4. Nothing happens on one source's word: arming and evacuating need both
    sources fresh, in agreement and impaired. An evacuation also needs the
@@ -226,10 +226,10 @@ end-to-end test.
 |---|---|---|
 | A forged or compromised feed | two independent sources must agree and both show impairment | both sources compromised at once |
 | A stale feed during a fast move | `max_feed_age`, Charli3 expiry, freshness at the upper bound | the feeds' own update latency |
-| A keeper backdates the arm, or claims a later discount | `armed_at = upper`; discount computed from `lower` | none known |
+| A keeper backdates the arm, or claims a later discount | `armed_at = upper`; discount computed from `lower` | none found |
 | A keeper drains the wallet | rate limit per window; only the impaired coin; payment enforced | a full drain at fair price over several windows during a true depeg is the intended behaviour |
-| A keeper pays one harbor output for two wallets | harbor datum = this wallet's input reference | none known |
-| A haven depegs too | haven must be healthy on both sources at evacuation | systemic depeg of every haven |
+| A keeper pays one harbor output for two wallets | harbor datum = this wallet's input reference | none found |
+| A haven depegs too | haven must be healthy on both sources at evacuation | systemic depeg of all havens |
 | No keeper shows up (no liquidity) | discount rises to `discount_max_bps`; anyone can run the bot | a stall, not a loss |
 | Owner key lost | out of scope (the library's admin/close flows) | — |
 | Another spender blocks evacuation | documented composition hazard | owner's configuration |

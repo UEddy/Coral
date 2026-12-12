@@ -49,7 +49,7 @@ wallet-create usda="0" djed="0": _install
 keeper: _install
     npx tsx src/cli.ts keeper
 
-# Keeper: run every 20 s until stopped.
+# Keeper: run once per 20 s until stopped.
 keeper-loop: _install
     npx tsx src/cli.ts keeper --loop
 

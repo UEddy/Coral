@@ -1,16 +1,14 @@
-// `just replay`: run every incident in replay/data through Coral and the two
+// `just replay`: run the incidents in src/coral/incidents through Coral and the two
 // baselines, write replay/results.json and print a Markdown table.
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
-import { REPLAY_PROFILE, replay, type Series } from "./coral/replay.js";
+import { INCIDENTS } from "./coral/incidents.js";
+import { REPLAY_PROFILE, replay } from "./coral/replay.js";
 
-const dir = "replay/data";
 const holding = 100_000;
-const results = readdirSync(dir)
-  .filter((f) => f.endsWith(".json"))
-  .sort()
-  .map((f) => replay(JSON.parse(readFileSync(`${dir}/${f}`, "utf-8")) as Series, holding));
+const results = INCIDENTS.map((s) => replay(s, holding));
+mkdirSync("replay", { recursive: true });
 
 writeFileSync("replay/results.json", `${JSON.stringify({ profile: REPLAY_PROFILE, holding, results })}\n`);
 
@@ -29,10 +27,7 @@ const lines = [
 ];
 // The owner chooses the line: a lower one costs less in depegs that recover
 // and saves less in collapses.
-const series = readdirSync(dir)
-  .filter((f) => f.endsWith(".json"))
-  .sort()
-  .map((f) => JSON.parse(readFileSync(`${dir}/${f}`, "utf-8")) as Series);
+const series = INCIDENTS;
 const thresholds = [0.97, 0.95, 0.9, 0.85];
 lines.push(
   "",
@@ -46,9 +41,9 @@ lines.push(
     return `| ${s.title} | ${money(hold)} | ${cells.join(" | ")} |`;
   }),
   "",
-  "Assumptions: both oracle sources report the series price; a keeper takes every allowed trade;",
+  "Assumptions: both oracle sources report the series price; a keeper takes all allowed trades;",
   "the haven holds $1; the stop-loss fills its whole position at the first close at or below the",
-  "line, with no slippage. Sources and URLs are in each file under replay/data.",
+  "line, with no slippage. Sources and URLs are in each file under src/coral/incidents.",
 );
 writeFileSync("replay/RESULTS.md", `${lines.join("\n")}\n`);
 console.log(lines.join("\n"));

@@ -29,7 +29,7 @@ export type ScriptSource = PlutusScriptInput;
 // ------------------------------------------------------------ demo feeds & coins
 
 /**
- * Create feeds: mint every feed NFT in one transaction (spending the seed) and
+ * Create feeds: mint all the feed NFTs in one transaction (spending the seed) and
  * lock each in its own UTxO, with its first datum, at the feed address.
  */
 export function feedsCreateParts(p: {

@@ -51,7 +51,7 @@ export async function chainTime(provider: IFetcher): Promise<number> {
 }
 
 /**
- * The network to build for. A public network is known by name; a local
+ * The network to build for. A public network is identified by name; a local
  * devnet is a `customNetwork` with its own slot clock, derived from its
  * genesis (when served) and latest block.
  */

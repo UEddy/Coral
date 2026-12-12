@@ -79,7 +79,7 @@ export async function connect(env: CoralEnv): Promise<{ ctx: CoralContext; walle
 /** What has been deployed on a network: public chain data, safe to commit. */
 export type Deployment = { demo?: DemoDeployment; wallet?: GuardedWalletSpec };
 
-export const deploymentFile = (network: string) => `deployments/${network}.json`;
+export const deploymentFile = (network: string) => `src/deployments/${network}.json`;
 
 export function loadDeployment(network: string): Deployment {
   const path = deploymentFile(network);

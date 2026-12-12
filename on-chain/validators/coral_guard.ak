@@ -1,9 +1,9 @@
 //// Coral: automatic depeg protection for a ContractsLibrary smart wallet.
 ////
 //// A withdraw-0 spender. Register it in a wallet's `spenders` map and the
-//// wallet runs it on every `Spend`. It lets anyone holding a member key (in
+//// wallet runs it on each `Spend`. It lets anyone holding a member key (in
 //// Coral's open-keeper mode, a published key) arm, disarm and evacuate, but
-//// only on the terms below; everything else needs the owner.
+//// only on the terms below; anything else needs the owner.
 ////
 //// - Arm: both price sources show a watched coin at or below its depeg line.
 //// - Disarm: both show it healthy again.

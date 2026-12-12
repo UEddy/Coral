@@ -7,7 +7,7 @@
 //   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds (operator)
 //   fund <address> <usda> <djed> <usdm> send demo coins (operator)
 //   wallet-create <usda> <djed>    create a guarded wallet and deposit (owner)
-//   keeper [--loop]                run the keeper once, or every 20 s
+//   keeper [--loop]                run the keeper once, or once per 20 s
 //   withdraw <USDA|DJED|USDM> <amount>  owner withdrawal
 
 import type { BuiltTx } from "@meshsdk/core";
@@ -43,6 +43,7 @@ import {
 } from "./coral/client.js";
 import type { GuardConfig, Rational } from "./coral/data.js";
 import { act, decide } from "./coral/keeper.js";
+import { demoGuardConfig } from "./coral/client.js";
 import { toNumber } from "./coral/pricing.js";
 import { connect, loadDeployment, loadEnv, saveDeployment, topupOnDevnet } from "./node.js";
 
@@ -62,25 +63,6 @@ function amount(s: string | undefined): bigint {
 }
 
 const fmt = (q: bigint) => (Number(q) / Number(DEMO_SCALE)).toLocaleString("en-US", { maximumFractionDigits: 6 });
-
-/** The guard configuration the CLI deploys (the demo profile; see spec/coral.md). */
-export function demoConfig(d: ReturnType<typeof loadDeployment>["demo"] & object, ownerKeyHash: string): GuardConfig {
-  return {
-    owner: { kind: "key", hash: ownerKeyHash },
-    harbor: { kind: "key", hash: ownerKeyHash },
-    watched: [demoPricedAsset(d, "USDA", r(97, 100)), demoPricedAsset(d, "DJED", r(97, 100))],
-    havens: [demoPricedAsset(d, "USDM", r(99, 100))],
-    armDelay: 120_000,
-    maxValidity: 600_000,
-    maxFeedAge: 3_600_000,
-    toleranceBps: 100,
-    fillBps: 5_000,
-    fillWindow: 600_000,
-    discountMinBps: 50,
-    discountMaxBps: 300,
-    auctionLen: 1_800_000,
-  };
-}
 
 async function main() {
   console.log(`Coral · blueprint ${hasBundledBlueprint() ? "bundled" : "MISSING (run `just build`)"}`);
@@ -120,7 +102,7 @@ async function main() {
       console.log(`Key hash ${keyHash} · ${fmt(lovelace)} ADA in ${utxos.length} UTxOs`);
       if (dep.demo) {
         const feeds = Object.values(await fetchDemoFeeds(ctx, dep.demo));
-        const cfg = dep.wallet?.config ?? demoConfig(dep.demo, keyHash);
+        const cfg = dep.wallet?.config ?? demoGuardConfig(dep.demo, keyHash);
         const obs = observe(cfg, feeds);
         const now = await chainTime(provider);
         for (const a of [...cfg.watched, ...cfg.havens]) {
@@ -194,7 +176,7 @@ async function main() {
     case "wallet-create": {
       const d = needDemo();
       if (dep.wallet) throw new Error("a guarded wallet already exists in this deployment file");
-      const config = demoConfig(d, keyHash);
+      const config = demoGuardConfig(d, keyHash);
       const setup = await setupGuardedWallet(ctx, wallet, { config, vaultAddress: vaultAddressFor(d.operatorKeyHash, env.networkId) });
       const h1 = await submit(setup.built, "settings + wallet script");
       const h2 = await submit(await publishGuardScript(ctx, wallet, setup.spec), "guard script");

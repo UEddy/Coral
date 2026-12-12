@@ -10,3 +10,8 @@ export * from "./coral/scripts.js";
 export * from "./coral/parts.js";
 export * from "./coral/client.js";
 export * from "./coral/keeper.js";
+export * from "./deployments.js";
+export { BrowserWallet, deserializeAddress } from "@meshsdk/core";
+export type { BuiltTx, UTxO } from "@meshsdk/core";
+export * from "./coral/replay.js";
+export * from "./coral/incidents.js";

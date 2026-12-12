@@ -54,7 +54,7 @@ const tx_id =
 const other_tx_id =
   #"9999999999999999999999999999999999999999999999999999999999999999"
 
-/// "Now" for every scenario: a time in 2027, in ms.
+/// "Now" for all scenarios: a time in 2027, in ms.
 const now = 1_800_000_000_000
 
 const minute = 60_000

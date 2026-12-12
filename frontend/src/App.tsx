@@ -152,8 +152,8 @@ export function App() {
           <section className="block" id="run" aria-labelledby="run-title">
             <h2 id="run-title">A depeg, run on preprod</h2>
             <p className="lede">
-              On 12 December we pushed the demo USDA feeds to $0.90 and let the public keeper work. These are the
-              transactions, in order. Each one passed the guard on chain.
+              On 12 December the operator pushed the demo USDA feeds to $0.90, and a keeper with its own key took over.
+              These are the transactions, in order. Each one passed the guard on chain.
             </p>
             <ol className="run">
               {PREPROD_RUN.map((r) => (

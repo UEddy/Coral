@@ -1,15 +1,16 @@
 // The depeg we ran on preprod on 12 Dec 2026 against the demo wallet (line
-// $0.97, 1,000 test USDA). Each row is a real transaction.
+// $0.97, 1,000 test USDA), with separate operator, keeper and owner keys.
+// Each row is a real transaction.
 
 export type RunStep = { step: string; detail: string; tx: string; kind: "operator" | "keeper" | "owner" };
 
 export const PREPROD_RUN: RunStep[] = [
-  { step: "USDA falls to $0.90", detail: "Both demo sources updated by the operator", tx: "91cf539d76455e8482380df2a6e99a663bbe1ea677a3550ee6a0b015b43413fa", kind: "operator" },
-  { step: "Arm", detail: "Both sources below the line. Nothing leaves the wallet", tx: "6033a1565d415b700239c5a3fb12964173c11e93f6eba74c25ec47422040e916", kind: "keeper" },
-  { step: "Swap out 500 USDA", detail: "At least 447.705 USDM to the owner, discount 0.51%", tx: "89874b5286bfcf663b032c45ee1fefcfd6aa60950545e6694eb0cd32af8fdfdf", kind: "keeper" },
-  { step: "Swap out 250 USDA", detail: "Half of what was left, discount 1.40%", tx: "8d0863f90728fc70d6aa9d84dab7578b597bae525a0882a7437ac7523cbe9330", kind: "keeper" },
-  { step: "Swap out 125 USDA", detail: "Half again, discount 2.28%", tx: "7907ddb15eb015a97bbfd55415d88a86639807a73f13f3c92420451d20e327a3", kind: "keeper" },
-  { step: "USDA back to $1", detail: "Both demo sources updated by the operator", tx: "5c51673942ebf38a8d85bb130cd9ce1a129772bc1d5dc30c74b58fc5b4fb0795", kind: "operator" },
-  { step: "Disarm", detail: "Both sources above the line. Swaps stop", tx: "e2510abfb4c4103c3c6b3a54422bac293348b5b72f2504d2aebc96d3b249d6fa", kind: "keeper" },
-  { step: "Owner withdraws 100 DJED", detail: "The owner signs and the guard steps aside", tx: "3ccf5bf71fff6c0587b7e7de665d02d8dcd4c8bd2a349931ad1dc7baf541e4b6", kind: "owner" },
+  { step: "USDA falls to $0.90", detail: "Both demo sources updated by the operator", tx: "6f5054ece38e1e97854868b7cdcd277094330545ddf83a526e775e21639d9a41", kind: "operator" },
+  { step: "Arm", detail: "Both sources below the line. Nothing leaves the wallet", tx: "4a934b7e4321b33ba92206406ca32cf612ebccc75ccf739215624ef51ede8a4a", kind: "keeper" },
+  { step: "Swap out 500 USDA", detail: "Window 1: at least 447.57 USDM paid to the owner, discount 0.54%", tx: "cb8d5711e6aea3b7cec681203b30a3d8bb4c7a762d78aedd7e78e04a732612e8", kind: "keeper" },
+  { step: "Swap out 250 USDA", detail: "Window 2: half of what was left, discount 1.81%", tx: "8d9d2bbac28f6721adc6f9bcb82f37e411c692c56ec89dd26130deed3f4a1cd3", kind: "keeper" },
+  { step: "Swap out 125 USDA", detail: "Window 3: half again, discount at its 3% cap", tx: "6d3f9feac5d0f207072b498e7d3e0343f18e3e4eab78cec65c49d05e147b0d3b", kind: "keeper" },
+  { step: "USDA back to $1", detail: "Both sources back above the line", tx: "977db47307a64fef0aafe46ac79955fea2f0e780f38db1a1930475399d4cdb28", kind: "operator" },
+  { step: "Disarm", detail: "Both sources above the line. Swaps stop", tx: "bc3388e06f00490ca189361c5173ab659b2261de8c25dc55232665ae48baed1d", kind: "keeper" },
+  { step: "Owner withdraws 100 DJED", detail: "The owner's signature alone; the guard steps aside", tx: "b2c7303982ba28bb3bc14f8eb95b1c04bebaa4907c26e8a2aa7d231bff51a335", kind: "owner" },
 ];

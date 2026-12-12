@@ -44,7 +44,7 @@ validator coral_guard(
           wallet_token_name,
           withdrawal.Spender,
           fn(data) {
-            guard.config_valid(config) && guard.initial_state_valid(
+            guard.config_valid(config) && guard.payees_valid(config, wallet) && guard.initial_state_valid(
               config,
               data,
             )

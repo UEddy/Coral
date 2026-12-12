@@ -85,6 +85,12 @@ pub type GuardConfig {
   discount_min_bps: Int,
   discount_max_bps: Int,
   auction_len: Int,
+  /// Protocol fee, paid by the keeper on top of the harbor payout: this share
+  /// (bps) of the haven coin owed, to `fee_to`. At most `discount_min_bps`, so
+  /// a swap stays worth a keeper's while; 0 turns it off. The owner pays
+  /// nothing extra: the fee comes out of the keeper's discount.
+  fee_bps: Int,
+  fee_to: Credential,
 }
 
 /// Per watched coin, kept in the wallet datum under the guard's script hash.

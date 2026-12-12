@@ -18,9 +18,14 @@ export function decisionText(d: KeeperDecision, n: Names): string {
     case "disarm":
       return `Disarm ${n.watched(d.watchIx)}: it is back above the line`;
     case "evacuate":
-      return `Swap ${n.amount(d.quote.take)} ${n.watched(d.watchIx)} out of the wallet, paying ${n.amount(d.quote.owed)} ${n.haven(d.havenIx)} to its owner`;
+      return (
+        `Swap ${n.amount(d.quote.take)} ${n.watched(d.watchIx)} out of the wallet, paying ${n.amount(d.quote.owed)} ${n.haven(d.havenIx)} to its owner` +
+        (d.quote.fee > 0n ? `. The keeper also pays a ${n.amount(d.quote.fee)} ${n.haven(d.havenIx)} protocol fee` : "")
+      );
     case "wait":
       if (d.reason === "arm delay") return `${n.watched(d.watchIx)} is armed. Swaps open at ${n.time(d.until)}`;
+      if (d.reason === "a reading newer than the arm")
+        return `${n.watched(d.watchIx)} is armed. A swap waits for a price reading made after the arm`;
       if (d.reason === "arm expiring")
         return `${n.watched(d.watchIx)}'s arm is about to expire. It can be armed again at ${n.time(d.until)}`;
       return `This window's swap allowance for ${n.watched(d.watchIx)} is used. The next window opens at ${n.time(d.until)}`;

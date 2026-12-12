@@ -31,12 +31,36 @@ describe("keeper decisions in words", () => {
       quote: {
         take: 500_000_000n,
         owed: 447_705_000n,
+        fee: 0n,
         discountBps: 51,
         next: { armedAt: 1n, windowStart: 1n, windowBase: 1n, filled: 1n },
       },
     };
     expect(decisionText(d, names)).toBe("Swap 500 USDA out of the wallet, paying 447.705 USDM to its owner");
     expect(decisionCommand(d)).toBe("just -f off-chain/Justfile keeper");
+  });
+
+  it("names the protocol fee the keeper pays on top", () => {
+    const d: KeeperDecision = {
+      kind: "evacuate",
+      watchIx: 0,
+      havenIx: 0,
+      quote: {
+        take: 500_000_000n,
+        owed: 447_705_000n,
+        fee: 447_705n,
+        discountBps: 51,
+        next: { armedAt: 1n, windowStart: 1n, windowBase: 1n, filled: 1n },
+      },
+    };
+    expect(decisionText(d, names)).toBe(
+      "Swap 500 USDA out of the wallet, paying 447.705 USDM to its owner. The keeper also pays a 0.447705 USDM protocol fee",
+    );
+  });
+
+  it("says a swap waits for a reading newer than the arm", () => {
+    const d: KeeperDecision = { kind: "wait", watchIx: 0, until: 0, reason: "a reading newer than the arm" };
+    expect(decisionText(d, names)).toBe("USDA is armed. A swap waits for a price reading made after the arm");
   });
 
   it("says when a wait ends, for each reason", () => {

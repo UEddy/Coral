@@ -42,6 +42,8 @@ const config = (watched: PricedAsset[], havens: PricedAsset[]): GuardConfig => (
   discountMinBps: 0,
   discountMaxBps: 0,
   auctionLen: 0,
+  feeBps: 0,
+  feeTo: { kind: "key", hash: "00".repeat(28) },
 });
 
 describe("Coral's data round-trips through CBOR", () => {

@@ -65,6 +65,15 @@ describe("feed datums", () => {
     expect(q.impaired).toBe(true);
     expect(quorumOf(asset, [direct, composed], 100, 60, 200).fresh).toBe(false);
   });
+
+  it("refuses readings made at or before the arm for a swap", () => {
+    const asset = { threshold: r(97, 100) } as PricedAsset;
+    const a = [{ price: r(95, 100), created: 5 }];
+    const b = [{ price: r(95, 100), created: 7 }];
+    expect(quorumOf(asset, [a, b], 10, 60, 200, 4).fresh).toBe(true);
+    expect(quorumOf(asset, [a, b], 10, 60, 200, 5).fresh).toBe(false);
+    expect(quorumOf(asset, [a, b], 10, 60, 200, 6).fresh).toBe(false);
+  });
 });
 
 describe("redeemers", () => {

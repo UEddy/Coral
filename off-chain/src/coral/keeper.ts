@@ -21,6 +21,9 @@ import {
   windowBeforeExpiry,
   observe,
   quoteEvacuation,
+  readingsAfterArm,
+  swapQuorum,
+  swapWindow,
 } from "./client.js";
 
 export type KeeperDecision =
@@ -62,8 +65,8 @@ export async function decide(p: {
       continue;
     }
     if (!q.impaired) continue;
-    const evWin = windowBeforeExpiry(cfg, s, win);
-    if (!evWin) {
+    const armWin = windowBeforeExpiry(cfg, s, win);
+    if (!armWin) {
       waiting ??= { kind: "wait", watchIx: ix, until: armExpiry(cfg, s.armedAt) + 1000, reason: "arm expiring" };
       continue;
     }
@@ -72,11 +75,20 @@ export async function decide(p: {
       waiting ??= { kind: "wait", watchIx: ix, until: startsAt, reason: "arm delay" };
       continue;
     }
+    // A swap is priced only from readings made after the arm, and no older
+    // than one fill window: the reading that armed cannot also sell.
+    const evWin = readingsAfterArm(asset, obs, s) ? swapWindow(cfg, asset, obs, armWin) : null;
+    if (!evWin) {
+      waiting ??= { kind: "wait", watchIx: ix, until: p.now + 60_000, reason: "a reading newer than the arm" };
+      continue;
+    }
+    const sq = swapQuorum(cfg, asset, obs, s, evWin.validUntil);
+    if (!sq.fresh || !sq.agree || !sq.impaired) continue;
     for (const [hix, haven] of cfg.havens.entries()) {
-      const hq = assetQuorum(cfg, haven, obs, win.validUntil);
+      const hq = assetQuorum(cfg, haven, obs, evWin.validUntil);
       if (!hq.fresh || !hq.agree || !hq.healthy) continue;
       const balance = w.balance(asset.asset);
-      let quote = quoteEvacuation(cfg, s, balance, q, hq, ix, hix, evWin.validFrom, evWin.validUntil);
+      let quote = quoteEvacuation(cfg, s, balance, sq, hq, ix, hix, evWin.validFrom, evWin.validUntil);
       if (quote.take <= 0n) {
         waiting ??= {
           kind: "wait",
@@ -87,11 +99,11 @@ export async function decide(p: {
         break;
       }
       const have = p.havenBalance(haven.asset.policy + haven.asset.name);
-      if (have < quote.owed) {
-        // Take only what the keeper can pay for.
-        const want = (quote.take * have) / quote.owed;
+      if (have < quote.owed + quote.fee) {
+        // Take only what the keeper can pay for, protocol fee included.
+        const want = (quote.take * have) / (quote.owed + quote.fee);
         if (want <= 0n) continue;
-        quote = quoteEvacuation(cfg, s, balance, q, hq, ix, hix, evWin.validFrom, evWin.validUntil, want);
+        quote = quoteEvacuation(cfg, s, balance, sq, hq, ix, hix, evWin.validFrom, evWin.validUntil, want);
       }
       return { kind: "evacuate", watchIx: ix, havenIx: hix, quote };
     }

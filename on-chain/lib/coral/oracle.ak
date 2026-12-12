@@ -137,20 +137,22 @@ pub fn is_fresh(reading: Reading, upper: Int, max_age: Int) -> Bool {
   }
 }
 
-/// One source's USD price, failing unless all its feeds are fresh.
+/// One source's USD price, failing unless all its feeds are fresh and were
+/// created after `after`.
 pub fn source_price(
   self: Transaction,
   source: PriceSource,
   upper: Int,
   max_age: Int,
+  after: Int,
 ) -> Rational {
   let primary = read_feed(self, source.primary)
-  expect is_fresh(primary, upper, max_age)
+  expect is_fresh(primary, upper, max_age) && primary.created > after
   when source.quote is {
     None -> primary.price
     Some(quote_feed) -> {
       let quote = read_feed(self, quote_feed)
-      expect is_fresh(quote, upper, max_age)
+      expect is_fresh(quote, upper, max_age) && quote.created > after
       pricing.mul(primary.price, quote.price)
     }
   }
@@ -165,9 +167,21 @@ pub fn quorum(
   max_age: Int,
   tolerance_bps: Int,
 ) -> (Rational, Rational) {
+  quorum_since(self, asset, upper, max_age, tolerance_bps, -1)
+}
+
+/// `quorum`, from readings all created after `after` (POSIX ms).
+pub fn quorum_since(
+  self: Transaction,
+  asset: PricedAsset,
+  upper: Int,
+  max_age: Int,
+  tolerance_bps: Int,
+  after: Int,
+) -> (Rational, Rational) {
   expect [a, b] = asset.sources
-  let pa = source_price(self, a, upper, max_age)
-  let pb = source_price(self, b, upper, max_age)
+  let pa = source_price(self, a, upper, max_age, after)
+  let pb = source_price(self, b, upper, max_age, after)
   expect pricing.is_valid(pa) && pricing.is_valid(pb)
   expect pricing.agree(pa, pb, tolerance_bps)
   (pricing.min(pa, pb), pricing.max(pa, pb))

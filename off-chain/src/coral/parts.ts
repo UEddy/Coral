@@ -162,16 +162,29 @@ export function evacuateParts(
     harborAddress: string;
     /** Haven coin paid to the harbor (unit + quantity), at least what the guard demands. */
     payout: Asset;
+    /** Protocol fee in the same haven coin; no output when the quantity is 0. */
+    fee?: { address: string; quantity: string };
   },
 ): PartEntry[] {
-  return guardSpendParts(p, { kind: "evacuate", watchIx: p.watchIx, havenIx: p.havenIx, harborOutIx: 0 }, [
+  const tag = { type: "inline" as const, data: outputReferenceToData(p.walletUtxo.input.txHash, p.walletUtxo.input.outputIndex) };
+  const outs = [
     output({
       label: HARBOR_OUTPUT,
       address: p.harborAddress,
       value: [{ unit: "lovelace", quantity: "1500000" }, p.payout],
-      datum: { type: "inline", data: outputReferenceToData(p.walletUtxo.input.txHash, p.walletUtxo.input.outputIndex) },
+      datum: tag,
     }),
-  ]);
+  ];
+  if (p.fee && BigInt(p.fee.quantity) > 0n) {
+    outs.push(
+      output({
+        address: p.fee.address,
+        value: [{ unit: "lovelace", quantity: "1500000" }, { unit: p.payout.unit, quantity: p.fee.quantity }],
+        datum: tag,
+      }),
+    );
+  }
+  return guardSpendParts(p, { kind: "evacuate", watchIx: p.watchIx, havenIx: p.havenIx, harborOutIx: 0 }, outs);
 }
 
 /** The owner pays out freely (Coral's `OwnerAction`). */

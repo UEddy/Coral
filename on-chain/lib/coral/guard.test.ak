@@ -39,6 +39,8 @@ const open_keeper_key =
 
 const harbor_key = #"0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
 
+const fee_key = #"0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"
+
 const keeper_key = #"0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
 
 const usda_policy = #"11111111111111111111111111111111111111111111111111111111"
@@ -122,6 +124,8 @@ const config =
     discount_min_bps: 50,
     discount_max_bps: 500,
     auction_len: hour,
+    fee_bps: 0,
+    fee_to: VerificationKey(fee_key),
   }
 
 // Prices are in thousandths of a USD.
@@ -1221,7 +1225,7 @@ test quote_feed_composes_coin_ada_with_ada_usd() {
       feed_input("ADA-USD", 1, charli3_datum(400, now - minute, now + hour)),
     ],
   }
-  let p = oracle.source_price(t, source, now, hour)
+  let p = oracle.source_price(t, source, now, hour, -1)
   pricing.lte(p, Rational(1, 1)) && pricing.lte(Rational(1, 1), p)
 }
 
@@ -1241,7 +1245,7 @@ test quote_feed_must_also_be_fresh() fail {
       feed_input("ADA-USD", 1, charli3_datum(400, now - 3 * hour, now + hour)),
     ],
   }
-  pricing.is_valid(oracle.source_price(t, source, now, hour))
+  pricing.is_valid(oracle.source_price(t, source, now, hour, -1))
 }
 
 // ================================================================== Properties
@@ -1652,4 +1656,201 @@ test config_rejects_a_coin_watched_twice() {
       ],
     },
   )
+}
+
+// ================================================================== Readings for a swap
+// Threat: one oracle publish both arms and feeds the swaps, so the arm delay
+// never forces a second reading, and one reading feeds several windows.
+
+/// `evac_with_arm`, with USDA feeds made at `usda_at` and USDM feeds at
+/// `usdm_at`.
+fn evac_with_readings(armed_at: Int, usda_at: Int, usdm_at: Int) -> Transaction {
+  Transaction {
+    ..evac_with_arm(armed_at, 100_000_000),
+    reference_inputs: [
+      feed_input("USDA-A", 0, charli3_datum(940, usda_at, usda_at + hour)),
+      feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", 950, usda_at)),
+      feed_input("USDM-A", 10, charli3_datum(1000, usdm_at, usdm_at + hour)),
+      feed_input("USDM-B", 11, orcfax_datum("CER/USDM-USD/3", 1002, usdm_at)),
+    ],
+  }
+}
+
+fn evac_under(c: GuardConfig, t: Transaction) -> Bool {
+  guard.validate(
+    c,
+    Script(wallet_policy),
+    wallet_token,
+    own_hash,
+    Evacuate { watch_ix: 0, haven_ix: 0, harbor_out_ix: 1 },
+    t,
+  )
+}
+
+test evacuate_rejects_the_readings_that_armed() fail {
+  // The arm landed at `arm_time`, so its readings were made at or before it.
+  evac(evac_with_readings(arm_time, arm_time, now - minute))
+}
+
+test evacuate_accepts_a_reading_made_after_the_arm() {
+  evac(evac_with_readings(arm_time, arm_time + 1, now - minute))
+}
+
+test evacuate_rejects_one_watched_source_from_before_the_arm() fail {
+  let t = evac_with_readings(arm_time, now - minute, now - minute)
+  evac(
+    Transaction {
+      ..t,
+      reference_inputs: [
+        feed_input("USDA-A", 0, charli3_datum(940, now - minute, now + hour)),
+        feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", 950, arm_time)),
+        ..list.drop(t.reference_inputs, 2)
+      ],
+    },
+  )
+}
+
+test evacuate_accepts_an_older_haven_reading() {
+  // Only the coin being sold must be priced after the arm.
+  evac(evac_with_readings(arm_time, now - minute, arm_time - minute))
+}
+
+test evacuate_rejects_a_reading_older_than_one_window() fail {
+  // With a 30-minute window, a reading 31 minutes old at `upper` cannot
+  // price a swap, even though it is younger than the feed age.
+  let c = GuardConfig { ..config, fill_window: 30 * minute }
+  let armed_at = now - 40 * minute
+  evac_under(c, evac_with_readings(armed_at, now - 30 * minute, now - minute))
+}
+
+test evacuate_accepts_a_reading_inside_one_window() {
+  let c = GuardConfig { ..config, fill_window: 30 * minute }
+  let armed_at = now - 40 * minute
+  evac_under(c, evac_with_readings(armed_at, now - 28 * minute, now - minute))
+}
+
+test evacuation_feed_age_is_the_shorter_limit() {
+  and {
+    guard.evacuation_feed_age(config) == hour,
+    guard.evacuation_feed_age(
+      GuardConfig { ..config, fill_window: 30 * minute },
+    ) == 30 * minute,
+    guard.evacuation_feed_age(GuardConfig { ..config, fill_window: 2 * hour }) == hour,
+  }
+}
+
+// ================================================================== Harbor
+// Threat: a harbor at the wallet's own address strands payouts there.
+
+test payees_may_be_keys() {
+  guard.payees_valid(config, Script(wallet_policy))
+}
+
+test harbor_rejects_the_wallet_itself() {
+  !guard.payees_valid(
+    GuardConfig { ..config, harbor: Script(wallet_policy) },
+    Script(wallet_policy),
+  )
+}
+
+test fee_recipient_may_not_be_the_wallet() {
+  !guard.payees_valid(
+    GuardConfig { ..config, fee_to: Script(wallet_policy) },
+    Script(wallet_policy),
+  )
+}
+
+// ================================================================== Protocol fee
+// The keeper pays a share of the haven coin owed to the protocol, on top of
+// the harbor payout. The owner's payout is unchanged.
+
+/// 10 bps of the haven coin owed, to the fee key.
+const fee_config = GuardConfig { ..config, fee_bps: 10 }
+
+/// 10 bps of `owed_at_start` (94.525 USDM): 94_525 units.
+const fee_at_start = 94_525
+
+fn fee_out(usdm_amount: Int, tag: OutputReference) -> Output {
+  Output {
+    address: from_verification_key(fee_key),
+    value: assets.from_lovelace(1_500_000)
+      |> assets.add(usdm_policy, "USDM", usdm_amount),
+    datum: InlineDatum(tag),
+    reference_script: None,
+  }
+}
+
+fn evac_with_fee(fee: Output) -> Transaction {
+  let t = evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002)
+  Transaction { ..t, outputs: list.concat(t.outputs, [fee]) }
+}
+
+test protocol_fee_is_a_share_of_the_payout() {
+  and {
+    guard.protocol_fee(fee_config, owed_at_start) == fee_at_start,
+    guard.protocol_fee(config, owed_at_start) == 0,
+    // Rounds down: a dust swap owes no fee.
+    guard.protocol_fee(fee_config, 999) == 0,
+  }
+}
+
+test evacuate_pays_the_protocol_fee() {
+  evac_under(fee_config, evac_with_fee(fee_out(fee_at_start, wallet_ref)))
+}
+
+test evacuate_rejects_a_missing_protocol_fee() {
+  !evac_under(
+    fee_config,
+    evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+  )
+}
+
+test evacuate_rejects_a_short_protocol_fee() {
+  !evac_under(fee_config, evac_with_fee(fee_out(fee_at_start - 1, wallet_ref)))
+}
+
+test evacuate_rejects_a_fee_tagged_for_another_wallet() {
+  let other = OutputReference { transaction_id: other_tx_id, output_index: 0 }
+  !evac_under(fee_config, evac_with_fee(fee_out(fee_at_start, other)))
+}
+
+test evacuate_rejects_a_fee_to_another_address() {
+  let wrong = Output {
+    ..fee_out(fee_at_start, wallet_ref),
+    address: from_verification_key(keeper_key),
+  }
+  !evac_under(fee_config, evac_with_fee(wrong))
+}
+
+test evacuate_without_a_fee_needs_no_fee_output() {
+  evac(evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002))
+}
+
+test config_rejects_a_fee_above_the_minimum_discount() {
+  !guard.config_valid(GuardConfig { ..config, fee_bps: 51 })
+}
+
+test config_accepts_a_fee_equal_to_the_minimum_discount() {
+  guard.config_valid(GuardConfig { ..config, fee_bps: 50 })
+}
+
+test config_rejects_a_negative_fee() {
+  !guard.config_valid(GuardConfig { ..config, fee_bps: -1 })
+}
+
+test config_rejects_the_harbor_as_fee_recipient() {
+  // One output would then count as both the payout and the fee.
+  !guard.config_valid(GuardConfig { ..config, fee_to: config.harbor })
+}
+
+test prop_fee_never_exceeds_the_keeper_discount(
+  x via fuzz.tuple(
+    fuzz.int_between(1, 1_000_000_000_000),
+    fuzz.int_between(0, 50),
+  ),
+) {
+  // With `fee_bps` at most `discount_min_bps`, the keeper's margin covers it.
+  let (owed, fee_bps) = x
+  let fee = guard.protocol_fee(GuardConfig { ..config, fee_bps }, owed)
+  fee >= 0 && fee * 10_000 <= owed * config.discount_min_bps
 }

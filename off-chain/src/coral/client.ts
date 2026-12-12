@@ -19,6 +19,7 @@ import {
   mint,
   type NetworkInput,
   pubKeyAddress,
+  scriptAddress as scriptAddressObj,
   serializeAddressObj,
   output,
   type PartEntry,
@@ -203,6 +204,9 @@ export function demoGuardConfig(d: DemoDeployment, ownerKeyHash: string): GuardC
     discountMinBps: 50,
     discountMaxBps: 300,
     auctionLen: 1_800_000,
+    // 0.1% of each payout to the operator, out of the keeper's 0.5-3% discount.
+    feeBps: 10,
+    feeTo: { kind: "key", hash: d.operatorKeyHash },
   };
 }
 
@@ -449,6 +453,15 @@ export async function setupGuardedWallet(
     harborAddress,
   };
   const s = guardedWalletScripts(spec);
+  for (const [name, c] of [["harbor", p.config.harbor], ["fee recipient", p.config.feeTo]] as const) {
+    if (c.kind === "script" && c.hash === s.walletHash) throw new Error(`the ${name} may not be the wallet itself`);
+  }
+  if (p.config.feeBps < 0 || p.config.feeBps > p.config.discountMinBps) {
+    throw new Error("the protocol fee must be between 0 and the minimum discount");
+  }
+  if (p.config.feeTo.kind === p.config.harbor.kind && p.config.feeTo.hash === p.config.harbor.hash) {
+    throw new Error("the fee recipient must differ from the harbor");
+  }
   const parts: PartEntry[] = [
     launchParts({
       script: s.settings,
@@ -702,11 +715,68 @@ export function observe(config: GuardConfig, feedUtxos: UTxO[]): Observation {
   return obs;
 }
 
-export function assetQuorum(config: GuardConfig, asset: PricedAsset, obs: Observation, upper: number): Quorum {
-  const readings = asset.sources.map((s) =>
+function assetReadings(asset: PricedAsset, obs: Observation): [Reading[], Reading[]] {
+  return asset.sources.map((s) =>
     (s.quote ? [s.primary, s.quote] : [s.primary]).map((f) => obs.get(unitOf(f.token))!.reading),
   ) as [Reading[], Reading[]];
-  return quorumOf(asset, readings, upper, config.maxFeedAge, config.toleranceBps);
+}
+
+export function assetQuorum(config: GuardConfig, asset: PricedAsset, obs: Observation, upper: number): Quorum {
+  return quorumOf(asset, assetReadings(asset, obs), upper, config.maxFeedAge, config.toleranceBps);
+}
+
+/** How old the impaired coin's readings may be when it is swapped: never more than one window. */
+export function evacuationFeedAge(config: GuardConfig): number {
+  return Math.min(config.maxFeedAge, config.fillWindow);
+}
+
+/**
+ * The quorum a swap of a watched coin is priced from, as the guard sees it:
+ * readings made after the arm and no older than `evacuationFeedAge`.
+ */
+export function swapQuorum(
+  config: GuardConfig,
+  asset: PricedAsset,
+  obs: Observation,
+  state: WatchState,
+  upper: number,
+): Quorum {
+  return quorumOf(
+    asset,
+    assetReadings(asset, obs),
+    upper,
+    evacuationFeedAge(config),
+    config.toleranceBps,
+    Number(state.armedAt),
+  );
+}
+
+/** Whether a watched coin has readings made after its arm (both sources, all feeds). */
+export function readingsAfterArm(asset: PricedAsset, obs: Observation, state: WatchState): boolean {
+  return assetReadings(asset, obs).every((rs) => rs.every((r) => r.created > Number(state.armedAt)));
+}
+
+/** The latest upper bound at which a watched coin's readings may still price a swap. */
+export function swapFreshUntil(config: GuardConfig, asset: PricedAsset, obs: Observation): number {
+  let until = Number.MAX_SAFE_INTEGER;
+  for (const rs of assetReadings(asset, obs)) {
+    for (const r of rs) {
+      until = Math.min(until, r.created + evacuationFeedAge(config));
+      if (r.expiry !== undefined) until = Math.min(until, r.expiry);
+    }
+  }
+  return until;
+}
+
+/** A keeper window narrowed so a swap's readings stay inside one fill window. */
+export function swapWindow(
+  config: GuardConfig,
+  asset: PricedAsset,
+  obs: Observation,
+  win: KeeperWindow,
+): KeeperWindow | null {
+  const validUntil = Math.min(win.validUntil, Math.floor(swapFreshUntil(config, asset, obs) / 1000) * 1000);
+  return validUntil > win.validFrom ? { validFrom: win.validFrom, validUntil } : null;
 }
 
 /** The latest upper bound at which all readings are still fresh. */
@@ -842,12 +912,26 @@ export function windowBeforeExpiry(
   return validUntil > win.validFrom ? { validFrom: win.validFrom, validUntil } : null;
 }
 
+/** The protocol fee on a swap that owes `owed` of the haven coin (the guard's `protocol_fee`). */
+export function protocolFee(config: Partial<Pick<GuardConfig, "feeBps">>, owed: bigint): bigint {
+  // The incident replay models the owner's side only, with no fee set.
+  return (owed * BigInt(config.feeBps ?? 0)) / BPS;
+}
+
+/** Where the protocol fee is paid: an address with no stake part for `feeTo`. */
+export function feeAddressOf(config: GuardConfig, networkId: number): string {
+  const c = config.feeTo;
+  return serializeAddressObj(c.kind === "key" ? pubKeyAddress(c.hash) : scriptAddressObj(c.hash), networkId);
+}
+
 /** What an evacuation in the window `[lower, upper]` may take and must pay. */
 export type EvacuationQuote = {
   /** Impaired coin taken from the wallet. */
   take: bigint;
   /** Haven coin owed to the harbor. */
   owed: bigint;
+  /** Haven coin owed to the protocol, on top of `owed` (paid by the keeper). */
+  fee: bigint;
   discountBps: number;
   next: WatchState;
 };
@@ -886,6 +970,7 @@ export function quoteEvacuation(
   return {
     take,
     owed,
+    fee: protocolFee(config, owed),
     discountBps: discount,
     next: { armedAt: state.armedAt, windowStart: start, windowBase: base, filled: already + take },
   };
@@ -903,6 +988,10 @@ export async function evacuate(
     want?: bigint;
     /** Pay this much haven coin instead of the quoted amount (testing: the guard rejects less). */
     payout?: bigint;
+    /** Pay this much protocol fee instead of the quoted one (testing: the guard rejects less). */
+    fee?: bigint;
+    /** Skip the off-chain reading checks, so the guard itself decides (testing). */
+    unchecked?: boolean;
   },
   watchIx: number,
   havenIx: number,
@@ -910,15 +999,22 @@ export async function evacuate(
   const ctx = await keeperContext(k);
   const { w, settingsUtxo, obs, signer } = ctx;
   const cfg = k.spec.config;
-  const win = windowBeforeExpiry(cfg, w.state[watchIx], ctx.win);
-  if (!win) throw new Error("the arm has expired: arm the coin again");
   const watchedAsset = cfg.watched[watchIx];
   const havenAsset = cfg.havens[havenIx];
+  const armWin = windowBeforeExpiry(cfg, w.state[watchIx], ctx.win);
+  if (!armWin) throw new Error("the arm has expired: arm the coin again");
+  if (!k.unchecked && !readingsAfterArm(watchedAsset, obs, w.state[watchIx])) {
+    throw new Error("the coin's readings are from before the arm: wait for a newer reading");
+  }
+  const win = k.unchecked ? armWin : swapWindow(cfg, watchedAsset, obs, armWin);
+  if (!win) throw new Error("the coin's readings are older than one fill window: wait for a newer reading");
   const quote = quoteEvacuation(
     cfg,
     w.state[watchIx],
     w.balance(watchedAsset.asset),
-    assetQuorum(cfg, watchedAsset, obs, win.validUntil),
+    k.unchecked
+      ? assetQuorum(cfg, watchedAsset, obs, win.validUntil)
+      : swapQuorum(cfg, watchedAsset, obs, w.state[watchIx], win.validUntil),
     assetQuorum(cfg, havenAsset, obs, win.validUntil),
     watchIx,
     havenIx,
@@ -938,6 +1034,7 @@ export async function evacuate(
     havenIx,
     harborAddress: k.harborAddress,
     payout: { unit: unitOf(havenAsset.asset), quantity: (k.payout ?? quote.owed).toString() },
+    fee: { address: feeAddressOf(cfg, k.ctx.networkId), quantity: (k.fee ?? quote.fee).toString() },
   });
   return { built: await builder(k.ctx).build(parts, { payer: k.keeper }), quote };
 }

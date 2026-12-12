@@ -100,6 +100,8 @@ export function quorumOf(
   upper: number,
   maxAge: number,
   toleranceBps: number,
+  /** Readings must be created strictly after this (POSIX ms): the guard's arm, for a swap. */
+  after = -Infinity,
 ): Quorum {
   const priceOf = (rs: Reading[]) => (rs.length === 1 ? rs[0].price : mulR(rs[0].price, rs[1].price));
   const pa = priceOf(readings[0]);
@@ -110,7 +112,7 @@ export function quorumOf(
     low,
     high,
     agree: agree(pa, pb, toleranceBps),
-    fresh: readings.every((rs) => rs.every((r) => isFresh(r, upper, maxAge))),
+    fresh: readings.every((rs) => rs.every((r) => isFresh(r, upper, maxAge) && r.created > after)),
     impaired: lte(high, asset.threshold),
     recovered: !lte(low, asset.threshold),
     healthy: lte(asset.threshold, low),

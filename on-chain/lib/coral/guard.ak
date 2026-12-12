@@ -10,7 +10,9 @@ use aiken/crypto.{ScriptHash}
 use aiken/interval.{Finite}
 use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName, Assets}
-use cardano/transaction.{InlineDatum, Input, Output, Transaction}
+use cardano/transaction.{
+  InlineDatum, Input, Output, OutputReference, Transaction,
+}
 use contracts_library/authorization
 use contracts_library/smart_wallet/withdrawal
 use coral/oracle
@@ -55,6 +57,50 @@ fn distinct(xs: List<AssetId>) -> Bool {
   }
 }
 
+/// How old the impaired coin's readings may be at a swap's upper bound: the
+/// feed age, but never more than one fill window.
+pub fn evacuation_feed_age(c: GuardConfig) -> Int {
+  if c.fill_window < c.max_feed_age {
+    c.fill_window
+  } else {
+    c.max_feed_age
+  }
+}
+
+/// The protocol fee on a swap that owes `owed` of the haven coin.
+pub fn protocol_fee(c: GuardConfig, owed: Int) -> Int {
+  owed * c.fee_bps / pricing.bps_denominator
+}
+
+/// The keeper paid the protocol fee in the haven coin, to `fee_to`, in an
+/// output tagged with the wallet input (one output cannot pay two wallets'
+/// fees in the same transaction).
+fn fee_paid(
+  self: Transaction,
+  c: GuardConfig,
+  haven: PricedAsset,
+  owed: Int,
+  wallet_ref: OutputReference,
+) -> Bool {
+  let fee = protocol_fee(c, owed)
+  fee == 0 || list.any(
+    self.outputs,
+    fn(o) {
+      and {
+        o.address.payment_credential == c.fee_to,
+        o.datum == InlineDatum(wallet_ref),
+        assets.quantity_of(o.value, haven.asset.policy, haven.asset.name) >= fee,
+      }
+    },
+  )
+}
+
+/// Neither payee is the wallet itself: a payout there would land back in the
+/// wallet (or be stranded at its address without the NFT).
+pub fn payees_valid(c: GuardConfig, wallet: Credential) -> Bool {
+  c.harbor != wallet && c.fee_to != wallet
+}
+
 /// Parameters a guard may be registered with.
 pub fn config_valid(c: GuardConfig) -> Bool {
   and {
@@ -77,6 +123,11 @@ pub fn config_valid(c: GuardConfig) -> Bool {
     c.discount_min_bps <= c.discount_max_bps,
     c.discount_max_bps < pricing.bps_denominator,
     c.auction_len > 0,
+    c.fee_bps >= 0,
+    c.fee_bps <= c.discount_min_bps,
+    // Separate payees: one output must not count as both the harbor payout
+    // and the fee.
+    c.fee_to != c.harbor,
   }
 }
 
@@ -315,12 +366,16 @@ pub fn validate(
       expect lower >= auction_start
       // `upper` is the latest: the arm has not expired.
       expect upper <= arm_expiry(config, s.armed_at)
-      let (_wlo, whi) = oracle.quorum(
+      // The impaired coin's price must come from readings made after the arm
+      // and no older than one window: the reading that armed cannot also
+      // sell, and one reading sells at most one window's allowance.
+      let (_wlo, whi) = oracle.quorum_since(
         self,
         w,
         upper,
-        config.max_feed_age,
+        evacuation_feed_age(config),
         config.tolerance_bps,
+        s.armed_at,
       )
       let (hlo, _hhi) = oracle.quorum(
         self,
@@ -385,6 +440,7 @@ pub fn validate(
         harbor_out.datum == InlineDatum(input.output_reference),
         assets.quantity_of(harbor_out.value, h.asset.policy, h.asset.name) >= owed,
         owed > 0,
+        fee_paid(self, config, h, owed, input.output_reference),
         only_entry_changed(
           current,
           next,

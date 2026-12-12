@@ -175,6 +175,8 @@ async function refused(p: Promise<unknown>, why: string) {
       discountMinBps: 50,
       discountMaxBps: 300,
       auctionLen: 600_000,
+      feeBps: 10,
+      feeTo: { kind: "key", hash: operator.keyHash },
     };
     const setup = await setupGuardedWallet(ctx, owner.wallet, {
       config,
@@ -232,15 +234,23 @@ async function refused(p: Promise<unknown>, why: string) {
     expect(w.state[1].armedAt).toBe(0n);
 
     // Before the arm delay has passed, evacuating is refused.
-    await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0), "evacuate before the arm delay");
+    const unchecked = { harborAddress: owner.address, unchecked: true };
+    await refused(evacuate({ ...(await keeperIn()), ...unchecked }, 0, 0), "evacuate before the arm delay");
 
     await waitUntil(provider, armedAt + config.armDelay + 1_000, 120_000);
-    // Refresh the feeds so the window can run well past the arm.
+    // The readings that armed cannot also sell: a swap needs newer ones.
+    await expect(evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0)).rejects.toThrow(
+      /from before the arm/,
+    );
+    await refused(evacuate({ ...(await keeperIn()), ...unchecked }, 0, 0), "evacuate on the readings that armed");
+    // A reading made after the arm.
     await publish({ ...CALM_MARKET, USDA: r(90, 100) });
 
     // Underpaying the harbor is refused.
     const probe = await evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0);
     await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address, payout: probe.quote.owed - 1n }, 0, 0), "underpay the harbor");
+    // Skipping the protocol fee is refused.
+    await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address, fee: 0n }, 0, 0), "skip the protocol fee");
     // Paying the wrong harbor is refused.
     await refused(evacuate({ ...(await keeperIn()), harborAddress: keeper.address }, 0, 0), "pay the wrong harbor");
 
@@ -263,6 +273,12 @@ async function refused(p: Promise<unknown>, why: string) {
       (b) => b > ownerUsdmBefore,
     );
     expect(ownerUsdmAfter - ownerUsdmBefore).toBe(ev.quote.owed);
+    // The keeper paid the protocol fee on top: 0.1% of the payout, to the operator.
+    expect(ev.quote.fee).toBe(ev.quote.owed / 1_000n);
+    const feeOut = (await provider.fetchUTxOs(evHash)).find(
+      (u) => deserializeAddress(u.output.address).pubKeyHash === operator.keyHash,
+    );
+    expect(feeOut?.output.amount.find((a) => a.unit === unit(USDM))?.quantity).toBe(ev.quote.fee.toString());
     // The harbor payout is tagged with the wallet input it settles.
     const harborOut = (await provider.fetchUTxOs(evHash)).find((u) => u.output.address === owner.address);
     expect(harborOut?.output.plutusData).toBeDefined();

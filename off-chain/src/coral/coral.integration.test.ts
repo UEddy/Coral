@@ -106,7 +106,8 @@ async function refused(p: Promise<unknown>, why: string) {
       const wallet = new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } });
       await wallet.init();
       const address = await wallet.getChangeAddress();
-      for (const ada of topups) await provider.addressTopup(address, ada);
+      // A fresh devnet's faucet can refuse for a few seconds after start.
+      for (const ada of topups) await poll(() => provider.addressTopup(address, ada).then(() => true), (ok) => ok, 20, 3000);
       await poll(() => provider.fetchAddressUTxOs(address), (u) => u.length >= topups.length);
       return { wallet, address, keyHash: deserializeAddress(address).pubKeyHash, words };
     }
@@ -181,14 +182,15 @@ async function refused(p: Promise<unknown>, why: string) {
       applyDelay: 0,
     });
     const setupHash = await submit(setup.built);
-    const guardRefHash = await submit(await publishGuardScript(ctx, owner.wallet, setup.spec));
-    const spec: GuardedWalletSpec = {
-      ...setup.spec,
-      refs: await findReferenceScripts(ctx, setup.spec, [setupHash, guardRefHash]),
-    };
+    // The mint carries the guard inline; its reference script comes after.
+    let spec: GuardedWalletSpec = { ...setup.spec, refs: await findReferenceScripts(ctx, setup.spec, [setupHash]) };
+    expect(spec.refs?.guard).toBeUndefined();
     await submit(
       await mintGuardedWallet(ctx, owner.wallet, spec, [{ unit: unit(USDA), quantity: units(1_000).toString() }]),
     );
+    const guardRefHash = await submit(await publishGuardScript(ctx, owner.wallet, spec));
+    spec = { ...spec, refs: await findReferenceScripts(ctx, spec, [setupHash, guardRefHash]) };
+    expect(spec.refs?.guard).toBeDefined();
     await submit(await depositToWallet(ctx, owner.wallet, spec, [{ unit: unit(DJED), quantity: units(500).toString() }]));
 
     // Only the watched coins may come in: a stranger's deposit of anything

@@ -68,7 +68,10 @@ Coral needs exactly these things from the wallet:
   `asset_deposit_allow_list`, listing the watched coins. A deposit may bring
   in ADA and those coins, nothing else. Without it, a stranger could deposit
   junk tokens until the wallet output's minimum ADA exceeds what it holds,
-  and each later `Arm` would fail on the ledger's minimum-UTxO rule.
+  and each later `Arm` would fail on the ledger's minimum-UTxO rule. The
+  library script also requires its own `Data` to stay the canonical `0` on
+  both sides of a deposit (`reference_withdraw`), so a depositor cannot grow
+  the datum either.
 - **Leaving**: the guard's stake credential may be unregistered (which runs
   `publish` with `UnregisterCredential`) only when the wallet closes: its NFT
   burns in the same transaction. Without this, an admin `UpdatePermissions`
@@ -224,9 +227,9 @@ Never send funds to the open-keeper key's addresses.
 |---|---|---|
 | Demo deploy | operator | mint 3 test coins; mint 7 feed NFTs (seed-gated); lock each feed with its datum at the operator's enterprise address |
 | Feed update | operator | spend and re-create each feed with a new datum |
-| Setup 1 | owner | launch the members Settings (spends seed A); park the wallet script as a reference script |
-| Setup 1b | owner | park the guard script as a reference script (all three scripts together exceed 16 KB) |
-| Mint wallet | owner | spend seed B; mint the wallet NFT; stake-register the guard (runs `publish`) and the deposit allow-list; wallet output with the idle state and the first deposit |
+| Setup | owner | launch the members Settings (spends seed A); park the wallet script as a reference script |
+| Mint wallet | owner | spend seed B; mint the wallet NFT; stake-register the guard (runs `publish`; the guard script is inline) and the deposit allow-list; wallet output with the idle state and the first deposit |
+| Publish guard | owner | park the guard script as a reference script for the keepers' transactions |
 | Deposit | anyone | the library's deposit; the deposit allow-list runs as a withdraw-0, no spender runs |
 | Arm / Disarm / Evacuate | keeper + open-keeper key | wallet spend (members check), guard withdraw-0, Settings and feed reference inputs |
 | Owner withdrawal | owner | `OwnerAction` |
@@ -268,6 +271,8 @@ end-to-end test.
 | A keeper picks validity ranges so two windows fit in one `fill_window` | a new window opens at `upper` and is tested against `lower` | none found |
 | A stale arm, left after a recovery, is used for a later dip at the largest discount | arms expire after `arm_delay + 2 × auction_len`; a fresh arm restarts the delay | an arm can be reused within its lifetime if the coin dips again |
 | The admin removes Coral from a live wallet, leaving the open key as a member | `publish` refuses `UnregisterCredential` unless the wallet NFT burns, even with a re-registration in the same transaction | the owner can still change the Settings members (see below) |
+| A watcher registers the guard's stake credential first (a legacy certificate runs no script), so the mint's registration fails | the guard script appears on chain first in the mint itself; before that its hash depends on parameters that are not public | the deposit allow-list's hash can be guessed from the wallet and the watched coins; a front-run costs the attacker a 2 ADA deposit and the owner a new setup |
+| The deployed scripts drift from the code (built from a stale blueprint) | `deployments/preprod.json` records the deployed hashes; a test fails when a fresh build differs, and the CLI refuses to act | none found |
 | A stranger deposits junk tokens until `Arm` fails the minimum-UTxO rule | the deposit allow-list admits only ADA and the watched coins | a large deposit of a watched coin raises the next window's allowance |
 | A feed is matched by its NFT only | each feed is an NFT minted once by a seed-gated policy, so one token means one UTxO | real Orcfax publishes several fact UTxOs per feed; production needs a policy plus a datum check for the newest |
 | The harbor is matched by payment credential only | the owner's key controls the harbor's payment part | a staking part chosen by the keeper delegates the payout's stake, not its spending |

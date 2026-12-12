@@ -124,7 +124,7 @@ Three separate test keys play the three roles:
 | Owner: owns the guarded wallet and receives each payout | `541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190` | `addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq` |
 | Keeper: pays the haven coin and fees, co-signs with the public open-keeper key | `2c6d04f8261f78e8a93332b42931e74d910c45190caeb30b5dafb1f6` | `addr_test1qqkx6p8cyc0h369fxvetg2f3uaxezrz9ryx2avcttkhmra364g4hewzyxvpz686khmphcwytjml95csesq0du3k40djqcerlkt` |
 
-Earlier wallets, made before later guard fixes, are recorded in [`preprod-v1.json`](off-chain/src/deployments/preprod-v1.json) and [`preprod-v2.json`](off-chain/src/deployments/preprod-v2.json).
+Earlier wallets are recorded in [`preprod-v1.json`](off-chain/src/deployments/preprod-v1.json), [`preprod-v2.json`](off-chain/src/deployments/preprod-v2.json) and [`preprod-v3.json`](off-chain/src/deployments/preprod-v3.json). The v3 wallet was deployed from a stale local build, so its guard missed the latest fixes. `preprod.json` now records the deployed script hashes, and a test (run in CI) fails when a fresh build of this commit differs from them.
 
 ### A depeg, run on preprod
 

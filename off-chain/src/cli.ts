@@ -26,7 +26,10 @@ import {
   deployDemo,
   fetchDemoFeeds,
   fetchWallet,
+  deployedHashes,
+  deploymentDrift,
   findReferenceScripts,
+  type GuardedWalletSpec,
   demoScripts,
   guardedWalletScripts,
   type Market,
@@ -98,6 +101,10 @@ function printAddresses(network: string) {
       ["Deposit allow-list (contracts-library `asset_deposit_allow_list`): depositor (script hash, reward address)", s.depositorHash, serializeRewardAddress(s.depositorHash, true, dep.wallet.networkId)],
     );
   }
+  const drift = dep.wallet ? deploymentDrift(dep.wallet) : [];
+  if (drift.length) {
+    console.log(`Warning: this build differs from the deployment (${drift.join("; ")}). Run \`just build\`, or check out the commit the deployment came from.\n`);
+  }
   console.log("| Script | Hash / policy ID | Address |\n|---|---|---|");
   for (const [name, hash, address] of rows) console.log(`| ${name} | \`${hash}\` | ${address ? `\`${address}\`` : ""} |`);
   if (dep.wallet?.refs) {
@@ -134,6 +141,8 @@ async function main() {
   };
   const needWallet = () => {
     if (!dep.wallet) throw new Error("no guarded wallet on this network: run `wallet-create` first");
+    const drift = deploymentDrift(dep.wallet);
+    if (drift.length) throw new Error(`this build differs from the deployed wallet (${drift.join("; ")}): run \`just build\``);
     return dep.wallet;
   };
 
@@ -221,13 +230,19 @@ async function main() {
       const config = demoGuardConfig(d, keyHash);
       const setup = await setupGuardedWallet(ctx, wallet, { config, vaultAddress: vaultAddressFor(d.operatorKeyHash, env.networkId) });
       const h1 = await submit(setup.built, "settings + wallet script");
-      const h2 = await submit(await publishGuardScript(ctx, wallet, setup.spec), "guard script");
-      const spec = { ...setup.spec, refs: await findReferenceScripts(ctx, setup.spec, [h1, h2]) };
+      let spec: GuardedWalletSpec = {
+        ...setup.spec,
+        refs: await findReferenceScripts(ctx, setup.spec, [h1]),
+        deployed: deployedHashes(setup.spec),
+      };
       saveDeployment(env.network, { ...dep, wallet: spec });
       const deposit = (["USDA", "DJED"] as DemoCoin[])
         .map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(args[i] ?? "0").toString() }))
         .filter((a) => a.quantity !== "0");
-      await submit(await mintGuardedWallet(ctx, wallet, spec, deposit), "mint wallet + register guard");
+      await submit(await mintGuardedWallet(ctx, wallet, spec, deposit), "mint wallet + register guard and deposit allow-list");
+      const h3 = await submit(await publishGuardScript(ctx, wallet, spec), "guard script");
+      spec = { ...spec, refs: await findReferenceScripts(ctx, spec, [h1, h3]) };
+      saveDeployment(env.network, { ...dep, wallet: spec });
       console.log(`Guarded wallet ${guardedWalletScripts(spec).walletAddress}`);
       return;
     }

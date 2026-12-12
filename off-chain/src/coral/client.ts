@@ -335,8 +335,17 @@ export type GuardedWalletSpec = {
   vaultAddress: string;
   /** An address whose payment credential is the guard's harbor: where keepers pay. */
   harborAddress: string;
-  /** Filled in once the setup transaction is on chain. */
-  refs?: { wallet: OutRef; guard: OutRef };
+  /**
+   * Reference scripts: the wallet's from the setup transaction, the guard's
+   * once it is published (after the mint, so the guard's parameters stay off
+   * chain until its stake credential is registered).
+   */
+  refs?: { wallet: OutRef; guard?: OutRef };
+  /**
+   * The script hashes as deployed. A build from different validator code
+   * gives different hashes; `checkDeployment` and the tests compare them.
+   */
+  deployed?: { guardHash: string; walletHash: string; depositorHash: string };
 };
 
 export const WALLET_TOKEN_NAME = stringToHex("coral");
@@ -404,8 +413,8 @@ export const vaultAddressFor = (operatorKeyHash: string, networkId: 0 | 1) =>
 /**
  * Step 1 of creating a guarded wallet (owner-signed): launch the members
  * settings (members: the owner and the open-keeper key, threshold 1) and park
- * the wallet and guard scripts as reference scripts. Picks two of the owner's
- * UTxOs as seeds; the wallet seed is left unspent for step 2.
+ * the wallet script as a reference script. Picks two of the owner's UTxOs as
+ * seeds; the wallet seed is left unspent for step 2.
  */
 export async function setupGuardedWallet(
   ctx: CoralContext,
@@ -421,7 +430,7 @@ export async function setupGuardedWallet(
   }
   const lovelaceOf = (u: UTxO) => BigInt(u.output.amount.find((x) => x.unit === "lovelace")?.quantity ?? "0");
   // Seeds are spent (settings now, wallet in step 2), so any UTxO will do;
-  // the wallet seed is the smallest of at least 2 ADA, kept out of steps 1/1b.
+  // the wallet seed is the smallest of at least 2 ADA, kept out of step 1.
   const utxos = (await walletUtxos(ctx, owner)).sort((x, y) => Number(lovelaceOf(x) - lovelaceOf(y)));
   const walletSeed = utxos.find((u) => lovelaceOf(u) >= 2_000_000n);
   const settingsSeed = utxos.find((u) => u !== walletSeed);
@@ -462,9 +471,11 @@ const notSeed = (spec: GuardedWalletSpec) => (u: { txHash: string; outputIndex: 
   !(u.txHash === spec.walletSeed.txHash && u.outputIndex === spec.walletSeed.outputIndex);
 
 /**
- * Step 1b (owner-paid): park the guard script as a reference script. It has
- * its own transaction: the settings, wallet and guard scripts together
- * exceed the 16 KB transaction limit.
+ * Step 3 (owner-paid), after the mint: park the guard script as a reference
+ * script for the keepers' transactions. Publishing it only now keeps the
+ * guard's hash unknown until its stake credential is registered, so nobody
+ * can register that credential first (with a legacy certificate, which runs
+ * no script) and make the mint fail.
  */
 export async function publishGuardScript(
   ctx: CoralContext,
@@ -478,12 +489,12 @@ export async function publishGuardScript(
   });
 }
 
-/** Find the wallet and guard reference scripts that steps 1 and 1b parked (by script hash). */
+/** Find the wallet and (once published) guard reference scripts by script hash. */
 export async function findReferenceScripts(
   ctx: CoralContext,
   spec: GuardedWalletSpec,
   txHashes: string[],
-): Promise<{ wallet: OutRef; guard: OutRef }> {
+): Promise<{ wallet: OutRef; guard?: OutRef }> {
   const s = guardedWalletScripts(spec);
   const outs = (await Promise.all(txHashes.map((h) => ctx.provider.fetchUTxOs(h))))
     .flat()
@@ -493,8 +504,8 @@ export async function findReferenceScripts(
     outs.find((u) => (u.output.scriptRef ?? "").includes(h === s.walletHash ? s.wallet.code : s.guard.code));
   const wallet = byHash(s.walletHash);
   const guardRef = byHash(s.guardHash);
-  if (!wallet || !guardRef) throw new Error("reference scripts not found in the setup transactions");
-  return { wallet: { ...wallet.input }, guard: { ...guardRef.input } };
+  if (!wallet) throw new Error("the wallet reference script was not found in the setup transactions");
+  return { wallet: { ...wallet.input }, ...(guardRef ? { guard: { ...guardRef.input } } : {}) };
 }
 
 const WALLET_OUTPUT = "wallet";
@@ -514,9 +525,36 @@ function refSource(ref: OutRef, hash: string) {
   return { reference: ref, scriptHash: hash, version: "V3" as const };
 }
 
-function requireRefs(spec: GuardedWalletSpec) {
-  if (!spec.refs) throw new Error("the wallet's reference scripts are missing (run the setup step first)");
-  return spec.refs;
+function requireWalletRef(spec: GuardedWalletSpec): OutRef {
+  if (!spec.refs?.wallet) throw new Error("the wallet's reference script is missing (run the setup step first)");
+  return spec.refs.wallet;
+}
+
+function requireRefs(spec: GuardedWalletSpec): { wallet: OutRef; guard: OutRef } {
+  const wallet = requireWalletRef(spec);
+  if (!spec.refs?.guard) throw new Error("the guard's reference script is missing (publish it after the mint)");
+  return { wallet, guard: spec.refs.guard };
+}
+
+/**
+ * Where this build's scripts differ from the ones recorded as deployed (an
+ * empty list when they match, or when nothing is recorded). A mismatch means
+ * the validators were built from other code than the deployment: rebuild with
+ * `just build`, or check out the commit the deployment came from.
+ */
+export function deploymentDrift(spec: GuardedWalletSpec): string[] {
+  if (!spec.deployed) return [];
+  const s = guardedWalletScripts(spec);
+  const built = { guardHash: s.guardHash, walletHash: s.walletHash, depositorHash: s.depositorHash };
+  return (Object.keys(built) as (keyof typeof built)[])
+    .filter((k) => built[k] !== spec.deployed![k])
+    .map((k) => `${k}: built ${built[k].slice(0, 12)}…, deployed ${spec.deployed![k].slice(0, 12)}…`);
+}
+
+/** The hashes to record as deployed. */
+export function deployedHashes(spec: GuardedWalletSpec): NonNullable<GuardedWalletSpec["deployed"]> {
+  const s = guardedWalletScripts(spec);
+  return { guardHash: s.guardHash, walletHash: s.walletHash, depositorHash: s.depositorHash };
 }
 
 /**
@@ -530,7 +568,7 @@ export async function mintGuardedWallet(
   spec: GuardedWalletSpec,
   deposit: Asset[] = [],
 ): Promise<BuiltTx> {
-  const refs = requireRefs(spec);
+  const walletRef = requireWalletRef(spec);
   const s = guardedWalletScripts(spec);
   const seed = (await walletUtxos(ctx, owner)).find((u) => sameRef(u, spec.walletSeed));
   if (!seed) throw new Error("the wallet seed UTxO is gone; start again from the setup step");
@@ -543,11 +581,13 @@ export async function mintGuardedWallet(
     guard.pubKey({ keyHash: spec.ownerKeyHash }),
     certificate.stakeRegistration({
       stake: { type: "SCRIPT", value: s.guardHash },
-      witness: { plutus: refSource(refs.guard, s.guardHash), redeemer: { data: mConStr0([]) } },
+      // The guard script goes inline: it is published as a reference script
+      // only after this mint, so nobody can register its credential first.
+      witness: { plutus: s.guard, redeemer: { data: mConStr0([]) } },
     }),
     registerWithdrawalScript(s.depositor),
     mint.plutus({
-      script: refSource(refs.wallet, s.walletHash),
+      script: refSource(walletRef, s.walletHash),
       redeemer: { data: (tx) => walletMintRedeemer(tx.output(WALLET_OUTPUT)) },
       assets: { [spec.walletTokenName]: 1n },
     }),
@@ -582,7 +622,14 @@ export async function fetchWallet(ctx: CoralContext, spec: GuardedWalletSpec): P
   const datum = deserializeDatum<PlutusJson>(utxo.output.plutusData);
   const spenders = datum.fields?.[0]?.map ?? [];
   const entry = spenders.find((e) => e.k.bytes === s.guardHash);
-  if (!entry) throw new Error("Coral is not a spender of this wallet");
+  if (!entry) {
+    const drift = deploymentDrift(spec);
+    throw new Error(
+      drift.length
+        ? `this build's guard is not the deployed one (${drift.join("; ")}): rebuild with \`just build\` or use the deployment's commit`
+        : "Coral is not a spender of this wallet",
+    );
+  }
   const state = decodeGuardState(entry.v);
   const balance = (a: AssetId) => {
     const unit = a.policy === "" ? "lovelace" : unitOf(a);
@@ -598,7 +645,7 @@ export async function depositToWallet(
   spec: GuardedWalletSpec,
   deposit: Asset[],
 ): Promise<BuiltTx> {
-  const refs = requireRefs(spec);
+  const walletRef = requireWalletRef(spec);
   const s = guardedWalletScripts(spec);
   const w = await fetchWallet(ctx, spec);
   const value = addAssets(w.utxo.output.amount, deposit);
@@ -607,7 +654,7 @@ export async function depositToWallet(
       invokeWithdrawalScript(s.depositor),
       spend.plutus({
         utxo: w.utxo,
-        script: refSource(refs.wallet, s.walletHash),
+        script: refSource(walletRef, s.walletHash),
         redeemer: { data: (tx) => walletDepositRedeemer(tx.output(WALLET_OUTPUT)) },
       }),
       output({

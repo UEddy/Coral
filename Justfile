@@ -40,11 +40,12 @@ test-frontend:
     @echo '{{BOLD + CYAN}}▶ frontend · testing · Vite{{NORMAL}}'
     @just -f frontend/Justfile test
 
-# One command for reviewers: builds the off-chain library, then serves one
+# One command for reviewers: builds the validators and the off-chain library
+# (so the app's scripts match the deployment), then serves one
 # component (not an aggregate of dev modes). Settings: frontend/.env.example.
 
 # Serve the web app on http://localhost:5173 against Cardano preprod
-frontend:
+frontend: build-on-chain
     @just -f off-chain/Justfile build
     @just -f frontend/Justfile dev
 

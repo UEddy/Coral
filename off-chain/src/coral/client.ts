@@ -716,6 +716,7 @@ async function keeperContext(k: KeeperInput) {
 /** Start the clock on a watched coin both sources show at or below its line. */
 export async function arm(k: KeeperInput, watchIx: number): Promise<BuiltTx> {
   const { w, settingsUtxo, obs, win, signer } = await keeperContext(k);
+  if (!mayArm(k.spec.config, w.state[watchIx], win.validFrom)) throw new Error("this coin is already armed");
   const next = replaceAt(w.state, watchIx, { ...w.state[watchIx], armedAt: BigInt(win.validUntil) });
   const p = spendParams(k.spec, w, settingsUtxo, obs, win, next, w.utxo.output.amount, signer);
   return builder(k.ctx).build(armParts(p, watchIx), { payer: k.keeper });
@@ -729,7 +730,35 @@ export async function disarm(k: KeeperInput, watchIx: number): Promise<BuiltTx> 
   return builder(k.ctx).build(disarmParts(p, watchIx), { payer: k.keeper });
 }
 
-/** What an evacuation at `lower` may take and must pay. */
+/**
+ * The last moment an arm made at `armedAt` may be used: the arm delay plus two
+ * auction lengths (mirrors `guard.arm_expiry`). After it, the coin must be
+ * armed again, which restarts the delay and the auction.
+ */
+export function armExpiry(config: Pick<GuardConfig, "armDelay" | "auctionLen">, armedAt: bigint): number {
+  return Number(armedAt) + config.armDelay + 2 * config.auctionLen;
+}
+
+/** May a keeper arm this entry in a window starting at `lower`? Idle, or its arm has expired. */
+export function mayArm(config: Pick<GuardConfig, "armDelay" | "auctionLen">, s: WatchState, lower: number): boolean {
+  return s.armedAt === 0n || lower > armExpiry(config, s.armedAt);
+}
+
+/**
+ * Shorten a keeper window so an evacuation lands before the arm expires.
+ * Returns null when no usable window is left.
+ */
+export function windowBeforeExpiry(
+  config: GuardConfig,
+  s: WatchState,
+  win: KeeperWindow,
+): KeeperWindow | null {
+  const last = Math.floor(armExpiry(config, s.armedAt) / 1000) * 1000;
+  const validUntil = Math.min(win.validUntil, last);
+  return validUntil > win.validFrom ? { validFrom: win.validFrom, validUntil } : null;
+}
+
+/** What an evacuation in the window `[lower, upper]` may take and must pay. */
 export type EvacuationQuote = {
   /** Impaired coin taken from the wallet. */
   take: bigint;
@@ -748,13 +777,16 @@ export function quoteEvacuation(
   watchIx: number,
   havenIx: number,
   lower: number,
+  upper: number,
   want?: bigint,
 ): EvacuationQuote {
   const w = config.watched[watchIx];
   const h = config.havens[havenIx];
   const L = BigInt(lower);
   const newWindow = L >= state.windowStart + BigInt(config.fillWindow);
-  const start = newWindow ? L : state.windowStart;
+  // A new window opens at `upper`, the latest time this transaction could
+  // land, so two windows' worth never leave within one `fill_window`.
+  const start = newWindow ? BigInt(upper) : state.windowStart;
   const base = newWindow ? balance : state.windowBase;
   const already = newWindow ? 0n : state.filled;
   const room = (base * BigInt(config.fillBps)) / BPS - already;
@@ -791,8 +823,11 @@ export async function evacuate(
   watchIx: number,
   havenIx: number,
 ): Promise<{ built: BuiltTx; quote: EvacuationQuote }> {
-  const { w, settingsUtxo, obs, win, signer } = await keeperContext(k);
+  const ctx = await keeperContext(k);
+  const { w, settingsUtxo, obs, signer } = ctx;
   const cfg = k.spec.config;
+  const win = windowBeforeExpiry(cfg, w.state[watchIx], ctx.win);
+  if (!win) throw new Error("the arm has expired: arm the coin again");
   const watchedAsset = cfg.watched[watchIx];
   const havenAsset = cfg.havens[havenIx];
   const quote = quoteEvacuation(
@@ -804,6 +839,7 @@ export async function evacuate(
     watchIx,
     havenIx,
     win.validFrom,
+    win.validUntil,
     k.want,
   );
   if (quote.take <= 0n) throw new Error("nothing may be evacuated in this window yet");

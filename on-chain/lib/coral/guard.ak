@@ -12,6 +12,7 @@ use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName, Assets}
 use cardano/transaction.{InlineDatum, Input, Output, Transaction}
 use contracts_library/authorization
+use contracts_library/smart_wallet/checks
 use contracts_library/smart_wallet/withdrawal
 use coral/oracle
 use coral/pricing
@@ -61,7 +62,8 @@ pub const idle: WatchState =
   WatchState { armed_at: 0, window_start: 0, window_base: 0, filled: 0 }
 
 /// The state a guard must be registered with: one idle entry per watched
-/// coin. It is preallocated so the wallet datum never grows afterwards (a
+/// coin. Preallocating keeps the datum's shape fixed: afterwards only its
+/// integers grow, by a few bytes, which the wallet's ADA buffer covers (a
 /// `Spend` cannot add ADA to cover a larger min-UTxO).
 pub fn initial_state_valid(c: GuardConfig, data: Data) -> Bool {
   expect state: List<WatchState> = data
@@ -143,6 +145,16 @@ pub fn bounded_window(self: Transaction, max_validity: Int) -> (Int, Int) {
   (lower, upper)
 }
 
+// ---------------------------------------------------------- arm lifetime
+
+/// An arm lasts for the arm delay plus two auction lengths: long enough for
+/// the discount to reach its maximum and hold there, short enough that an
+/// arm left behind after a recovery cannot be used for a later dip. A stale
+/// arm can be refreshed, which restarts the delay and the auction.
+pub fn arm_expiry(c: GuardConfig, armed_at: Int) -> Int {
+  armed_at + c.arm_delay + 2 * c.auction_len
+}
+
 // ---------------------------------------------------------- state helpers
 
 /// `next` equals `current` except at index `ix`, where it equals `updated`.
@@ -212,7 +224,7 @@ pub fn validate(
       }
 
     Arm { watch_ix } -> {
-      let (_lower, upper) = bounded_window(self, config.max_validity)
+      let (lower, upper) = bounded_window(self, config.max_validity)
       expect Some(w) = list.at(config.watched, watch_ix)
       expect Some(s) = list.at(current, watch_ix)
       let (_lo, hi) = oracle.quorum(
@@ -225,7 +237,9 @@ pub fn validate(
       let input = wallet_input(self, wallet, wallet_token_name)
       let output = wallet_output(self, wallet, wallet_token_name)
       and {
-        s.armed_at == 0,
+        // Idle, or an arm that has expired (it is refreshed, rate-limit
+        // state kept).
+        s.armed_at == 0 || lower > arm_expiry(config, s.armed_at),
         // Impaired on both sources: even the higher price is at the line.
         pricing.lte(hi, w.threshold),
         // Arming moves nothing.
@@ -277,6 +291,8 @@ pub fn validate(
       let auction_start = s.armed_at + config.arm_delay
       // `lower` is the earliest time it could be valid: the delay has passed.
       expect lower >= auction_start
+      // `upper` is the latest: the arm has not expired.
+      expect upper <= arm_expiry(config, s.armed_at)
       let (_wlo, whi) = oracle.quorum(
         self,
         w,
@@ -300,9 +316,12 @@ pub fn validate(
         w.asset.policy,
         w.asset.name,
       )
+      // A window opens at `upper`, the latest time this transaction could
+      // land, and the next one only once `lower` is a full window later: two
+      // windows are always at least `fill_window` apart in real time.
       let new_window = lower >= s.window_start + config.fill_window
       let start = if new_window {
-        lower
+        upper
       } else {
         s.window_start
       }
@@ -357,6 +376,27 @@ pub fn validate(
         ),
       }
     }
+  }
+}
+
+/// Coral may leave a wallet only together with the wallet: when it is
+/// unregistered, the wallet NFT must be burned in the same transaction
+/// (`Close`), or Coral re-registered. Removing Coral from a live wallet would
+/// leave the open-keeper member key passing the wallet's signature floor on
+/// its own.
+pub fn unregister_allowed(
+  self: Transaction,
+  wallet: Credential,
+  wallet_token_name: AssetName,
+  own_hash: ScriptHash,
+) -> Bool {
+  expect Script(wallet_hash) = wallet
+  or {
+    and {
+      withdrawal.own_withdrawal_removed(self, wallet, wallet_token_name, own_hash),
+      assets.quantity_of(self.mint, wallet_hash, wallet_token_name) == -1,
+    },
+    checks.script_reregistered(own_hash, self),
   }
 }
 

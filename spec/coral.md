@@ -58,8 +58,15 @@ Coral needs exactly these things from the wallet:
 - **Registration**: the guard's `publish` handler accepts the stake
   registration only if its parameters pass `config_valid` and the wallet
   output holds the preallocated idle state (one idle entry per watched coin).
-  Preallocating means the datum never grows, so a later `Spend` never needs
-  extra ADA for a larger min-UTxO.
+  Preallocating means Coral never adds entries later. The datum's size can
+  still change a little, because integer fields such as `armed_at` take more
+  CBOR bytes as they grow. The deposit at mint carries enough ADA for that.
+- **Leaving**: the guard's stake credential may be unregistered (which runs
+  `publish` with `UnregisterCredential`) only when the wallet closes (its NFT
+  burns in the same transaction) or when the credential is registered again
+  in that transaction. Without this, an admin `UpdatePermissions` could drop
+  Coral from a live wallet. The open-keeper key would still be a member, so
+  anyone could then spend the wallet with that published key alone.
 
 ### Composition hazards (stated, not enforced)
 
@@ -137,11 +144,17 @@ exactly as stated below.
 
 ### `Arm { watch_ix }`
 
-- The entry is idle (`armed_at == 0`).
+- The entry is idle (`armed_at == 0`), or its arm has expired:
+  `lower > armed_at + arm_delay + 2 × auction_len`.
 - The coin is impaired.
 - Zero outflow: the continuation holds exactly the input's value.
 - Next `armed_at = upper`. This is the latest time the transaction could be
-  valid, so a keeper cannot backdate the clock.
+  valid, so a keeper cannot backdate the clock. The rate-limit fields are kept.
+
+An arm expires so that one left behind after a recovery (nobody is paid to
+disarm) cannot be reused for a later dip. Reusing it would skip the arm delay
+and open the auction at its largest discount. A coin still impaired after
+expiry is re-armed, which restarts the delay and the auction.
 
 ### `Disarm { watch_ix }`
 
@@ -152,15 +165,18 @@ exactly as stated below.
 
 ### `Evacuate { watch_ix, haven_ix, harbor_out_ix }`
 
-1. The entry is armed and `lower ≥ armed_at + arm_delay`.
+1. The entry is armed, `lower ≥ armed_at + arm_delay`, and the arm has not
+   expired: `upper ≤ armed_at + arm_delay + 2 × auction_len`.
 2. The watched coin is impaired (`whi = high`) and the haven is healthy
    (`hlo = low`).
 3. The only value leaving the wallet is `q > 0` of the watched coin. Lovelace
    and all other assets are unchanged.
 4. **Rate limit.** If `lower ≥ window_start + fill_window`, a new window
-   starts at `lower`, its base is the wallet's balance of the coin, and
+   starts at `upper` (the latest time this transaction could land), its base is the wallet's balance of the coin, and
    `filled = q`. Otherwise `filled += q`. It is required that
-   `filled × 10000 ≤ window_base × fill_bps`.
+   `filled × 10000 ≤ window_base × fill_bps`. Opening at `upper` and testing
+   against `lower` means two windows' worth can never leave within one
+   `fill_window` of real time, whatever validity ranges a keeper picks.
 5. **Price.** `d = discount(lower − (armed_at + arm_delay))` and
    `owed = ceil(q × whi × scale_H × (10000 − d) / (hlo × scale_I × 10000))`,
    with `owed > 0`. The impaired coin is priced at its higher source and the
@@ -213,11 +229,14 @@ only has a `mint` handler, so nothing there can ever be spent.
    sources fresh, in agreement and impaired. An evacuation also needs the
    haven healthy on both of its sources.
 5. The clock cannot be backdated, and the discount cannot be claimed early
-   (both use the window bounds against the keeper).
+   (both use the window bounds against the keeper). An arm cannot outlive
+   `arm_delay + 2 × auction_len`.
 6. The owner can always leave (`OwnerAction`).
+7. Coral cannot be removed from a live wallet; its credential unregisters
+   only when the wallet closes.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
-(50+ unit tests and property tests), plus five refusals in the devnet
+(70+ unit tests and property tests), plus five refusals in the devnet
 end-to-end test.
 
 ## Threat model
@@ -228,6 +247,11 @@ end-to-end test.
 | A stale feed during a fast move | `max_feed_age`, Charli3 expiry, freshness at the upper bound | the feeds' own update latency |
 | A keeper backdates the arm, or claims a later discount | `armed_at = upper`; discount computed from `lower` | none found |
 | A keeper drains the wallet | rate limit per window; only the impaired coin; payment enforced | a full drain at fair price over several windows during a true depeg is the intended behaviour |
+| A keeper picks validity ranges so two windows fit in one `fill_window` | a new window opens at `upper` and is tested against `lower` | none found |
+| A stale arm, left after a recovery, is used for a later dip at the largest discount | arms expire after `arm_delay + 2 × auction_len`; a fresh arm restarts the delay | an arm can be reused within its lifetime if the coin dips again |
+| The admin removes Coral from a live wallet, leaving the open key as a member | `publish` refuses `UnregisterCredential` unless the wallet NFT burns | the owner can still change the Settings members (see below) |
+| A feed is matched by its NFT only | each feed is an NFT minted once by a seed-gated policy, so one token means one UTxO | real Orcfax publishes several fact UTxOs per feed; production needs a policy plus a datum check for the newest |
+| The harbor is matched by payment credential only | the owner's key controls the harbor's payment part | a staking part chosen by the keeper delegates the payout's stake, not its spending |
 | A keeper pays one harbor output for two wallets | harbor datum = this wallet's input reference | none found |
 | A haven depegs too | haven must be healthy on both sources at evacuation | systemic depeg of all havens |
 | No keeper shows up (no liquidity) | discount rises to `discount_max_bps`; anyone can run the bot | a stall, not a loss |

@@ -10,6 +10,7 @@ use cardano/address.{
   Script, VerificationKey, from_script, from_verification_key,
 }
 use cardano/assets.{Assets}
+use cardano/certificate.{UnregisterCredential}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
@@ -655,7 +656,8 @@ fn evac_tx(
   tx(
     evac_after(q),
     [armed(arm_time), idle],
-    evac_next(q, now, 1_000_000_000),
+    // A new window opens at `upper`.
+    evac_next(q, now + minute, 1_000_000_000),
     [harbor_out(paid)],
     list.concat(usda_feeds(usda_a, usda_b), usdm_feeds(usdm_a, usdm_b)),
     now,
@@ -701,7 +703,7 @@ test evacuate_discount_rises_with_time() {
       outputs: [
         wallet_out(
           evac_after(100_000_000),
-          evac_next(100_000_000, later, 1_000_000_000),
+          evac_next(100_000_000, later + minute, 1_000_000_000),
         ),
         harbor_out(92_387_500),
       ],
@@ -914,7 +916,7 @@ test evacuate_up_to_the_rate_limit() {
       outputs: [
         wallet_out(
           evac_after(250_000_000),
-          evac_next(250_000_000, now, 1_000_000_000),
+          evac_next(250_000_000, now + minute, 1_000_000_000),
         ),
         harbor_out(owed),
       ],
@@ -936,7 +938,7 @@ test evacuate_rejects_exceeding_the_rate_limit() {
     Transaction {
       ..evac_tx(q, owed, 940, 950, 1000, 1002),
       outputs: [
-        wallet_out(evac_after(q), evac_next(q, now, 1_000_000_000)),
+        wallet_out(evac_after(q), evac_next(q, now + minute, 1_000_000_000)),
         harbor_out(owed),
       ],
     },
@@ -996,7 +998,7 @@ test evacuate_new_window_resets_the_limit() {
   let next = [
     WatchState {
       armed_at: arm_time,
-      window_start: now,
+      window_start: now + minute,
       window_base: 1_000_000_000,
       filled: 100_000_000,
     },
@@ -1333,4 +1335,240 @@ test prop_discount_is_monotone(
     50,
     500,
   )
+}
+
+// ================================================================== Arm lifetime
+// Threat: an arm left behind after a recovery is used for a later dip, skipping
+// the arm delay and starting the auction at its maximum. With this config an
+// arm lives 10 min + 2 h.
+
+test arm_refreshes_an_expired_arm() {
+  let stale = WatchState {
+    armed_at: now - 3 * hour,
+    window_start: now - 3 * hour,
+    window_base: 1_000_000_000,
+    filled: 100_000_000,
+  }
+  // The rate-limit state is kept; only the clock restarts.
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [stale, idle],
+      [WatchState { ..stale, armed_at: now + minute }, idle],
+      [],
+      usda_feeds(950, 950),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_refreshing_a_live_arm() {
+  !run(
+    Arm(0),
+    tx(
+      holdings(),
+      [armed(now - hour), idle],
+      [armed(now + minute), idle],
+      [],
+      usda_feeds(950, 950),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+fn evac_with_arm(armed_at: Int, paid: Int) -> Transaction {
+  let q = 100_000_000
+  Transaction {
+    ..evac_tx(q, paid, 940, 950, 1000, 1002),
+    inputs: [
+      Input {
+        output_reference: wallet_ref,
+        output: wallet_out(holdings(), [armed(armed_at), idle]),
+      },
+      keeper_input(),
+    ],
+    outputs: [
+      wallet_out(
+        evac_after(q),
+        [
+          WatchState {
+            armed_at,
+            window_start: now + minute,
+            window_base: 1_000_000_000,
+            filled: q,
+          },
+          idle,
+        ],
+      ),
+      harbor_out(paid),
+    ],
+  }
+}
+
+test evacuate_rejects_an_expired_arm() fail {
+  // Even paying full value, a stale arm cannot be used.
+  evac(evac_with_arm(now - 3 * hour, 100_000_000))
+}
+
+test evacuate_allowed_until_the_arm_expires() {
+  // `upper` (now + 1 min) is exactly the expiry; the discount is at its 5% cap.
+  let armed_at = now + minute - ( 10 * minute + 2 * hour )
+  let owed = pricing.required_payout(
+    100_000_000,
+    Rational(950, 1000),
+    1_000_000,
+    Rational(1000, 1000),
+    1_000_000,
+    500,
+  )
+  evac(evac_with_arm(armed_at, owed))
+}
+
+// ================================================================== Rate-limit windows
+// Threat: a keeper opens a window at an early `lower`, so the next window
+// opens less than `fill_window` later in real time.
+
+test evacuate_rejects_window_opened_at_lower() {
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, now, 1_000_000_000),
+        ),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+/// USDA and USDM feeds created at `t`.
+fn feeds_created_at(t: Int) -> List<Input> {
+  [
+    feed_input("USDA-A", 0, charli3_datum(940, t, t + hour)),
+    feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", 950, t)),
+    feed_input("USDM-A", 10, charli3_datum(1000, t, t + hour)),
+    feed_input("USDM-B", 11, orcfax_datum("CER/USDM-USD/3", 1002, t)),
+  ]
+}
+
+/// A second evacuation, after a first one that filled the whole 25% limit and
+/// opened its window at `u1`. It claims a fresh window: 25% of the remaining
+/// 750 USDA, paid generously at the minimum discount.
+fn second_fill(u1: Int, lower: Int, upper: Int) -> Transaction {
+  let first = WatchState {
+    armed_at: arm_time,
+    window_start: u1,
+    window_base: 1_000_000_000,
+    filled: 250_000_000,
+  }
+  let before = assets.add(holdings(), usda_policy, "USDA", -250_000_000)
+  let q = 187_500_000
+  let paid = pricing.required_payout(
+    q,
+    Rational(950, 1000),
+    1_000_000,
+    Rational(1000, 1000),
+    1_000_000,
+    50,
+  )
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: wallet_ref,
+        output: wallet_out(before, [first, idle]),
+      },
+      keeper_input(),
+    ],
+    outputs: [
+      wallet_out(
+        assets.add(before, usda_policy, "USDA", -q),
+        [
+          WatchState {
+            armed_at: arm_time,
+            window_start: upper,
+            window_base: 750_000_000,
+            filled: q,
+          },
+          idle,
+        ],
+      ),
+      harbor_out(paid),
+    ],
+    reference_inputs: feeds_created_at(lower - minute),
+    validity_range: interval.between(lower, upper),
+    extra_signatories: [open_keeper_key],
+  }
+}
+
+test second_fill_allowed_a_full_window_later() {
+  let u1 = now + 5 * minute
+  evac(second_fill(u1, u1 + hour, u1 + hour + minute))
+}
+
+test prop_no_second_window_within_fill_window(
+  x via fuzz.tuple3(
+    fuzz.int_between(0, 300_000),
+    fuzz.int_between(0, 300_000),
+    fuzz.int_between(0, 3_599_999),
+  ),
+) {
+  // Whatever validity ranges the keeper picks, a second window cannot open
+  // until a full `fill_window` after the first one's latest landing time.
+  let (v1, v2, gap) = x
+  let u1 = now + v1
+  !evac(second_fill(u1, u1 + gap, u1 + gap + v2))
+}
+
+// ================================================================== Leaving a wallet
+// Threat: the owner removes Coral from a live wallet, and the open-keeper key,
+// still a member, passes the wallet's signature floor alone.
+
+fn unregister_tx(outputs: List<Output>, burn: Bool) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: wallet_ref,
+        output: wallet_out(holdings(), [idle, idle]),
+      },
+    ],
+    outputs,
+    mint: if burn {
+      assets.from_asset(wallet_policy, wallet_token, -1)
+    } else {
+      assets.zero
+    },
+    certificates: [
+      UnregisterCredential { credential: Script(own_hash), refund: Never },
+    ],
+    extra_signatories: [owner_key],
+  }
+}
+
+fn may_unregister(t: Transaction) -> Bool {
+  guard.unregister_allowed(t, Script(wallet_policy), wallet_token, own_hash)
+}
+
+test unregister_allowed_when_the_wallet_closes() {
+  may_unregister(unregister_tx([], True))
+}
+
+test unregister_rejects_removal_from_a_live_wallet() {
+  let without_coral = Output {
+    address: from_script(wallet_policy),
+    value: assets.merge(holdings(), nft()),
+    datum: InlineDatum(WalletDatum { spenders: [], depositors: [] }),
+    reference_script: None,
+  }
+  !may_unregister(unregister_tx([without_coral], False))
+}
+
+test unregister_rejects_while_still_listed() {
+  !may_unregister(unregister_tx([wallet_out(holdings(), [idle, idle])], False))
 }

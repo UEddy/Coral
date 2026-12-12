@@ -16,7 +16,7 @@
 
 use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName}
-use cardano/certificate.{Certificate}
+use cardano/certificate.{Certificate, UnregisterCredential}
 use cardano/transaction.{Transaction}
 use contracts_library/smart_wallet/withdrawal
 use coral/guard
@@ -28,20 +28,29 @@ validator coral_guard(
   config: GuardConfig,
 ) {
   /// Registration (when added to the wallet) checks the parameters and that
-  /// the wallet datum holds the preallocated idle state. Deregistration is
-  /// allowed when the guard is removed from the wallet, following the
-  /// library's reference-script convention.
+  /// the wallet datum holds the preallocated idle state, following the
+  /// library's reference-script convention. Deregistration is stricter than
+  /// the convention: Coral leaves only when the wallet is closed (see
+  /// `guard.unregister_allowed`).
   publish(_redeemer: Data, certificate: Certificate, self: Transaction) {
-    withdrawal.reference_publish(
-      certificate,
-      self,
-      wallet,
-      wallet_token_name,
-      withdrawal.Spender,
-      fn(data) {
-        guard.config_valid(config) && guard.initial_state_valid(config, data)
-      },
-    )
+    when certificate is {
+      UnregisterCredential { credential: Script(own_hash), .. } ->
+        guard.unregister_allowed(self, wallet, wallet_token_name, own_hash)
+      _ ->
+        withdrawal.reference_publish(
+          certificate,
+          self,
+          wallet,
+          wallet_token_name,
+          withdrawal.Spender,
+          fn(data) {
+            guard.config_valid(config) && guard.initial_state_valid(
+              config,
+              data,
+            )
+          },
+        )
+    }
   }
 
   withdraw(action: GuardAction, account: Credential, self: Transaction) {

@@ -15,7 +15,10 @@ import {
   type EvacuationQuote,
   fetchWallet,
   type GuardedWalletSpec,
+  armExpiry,
   keeperWindow,
+  mayArm,
+  windowBeforeExpiry,
   observe,
   quoteEvacuation,
 } from "./client.js";
@@ -52,12 +55,18 @@ export async function decide(p: {
     const q = assetQuorum(cfg, asset, obs, win.validUntil);
     if (!q.fresh || !q.agree) continue;
     const s = w.state[ix];
-    if (s.armedAt === 0n) {
+    if (s.armedAt !== 0n && q.recovered) return { kind: "disarm", watchIx: ix };
+    if (mayArm(cfg, s, win.validFrom)) {
+      // Idle, or an old arm has expired: (re)arm, which restarts the delay.
       if (q.impaired && w.balance(asset.asset) > 0n) return { kind: "arm", watchIx: ix };
       continue;
     }
-    if (q.recovered) return { kind: "disarm", watchIx: ix };
     if (!q.impaired) continue;
+    const evWin = windowBeforeExpiry(cfg, s, win);
+    if (!evWin) {
+      waiting ??= { kind: "wait", watchIx: ix, until: armExpiry(cfg, s.armedAt) + 1000, reason: "arm expiring" };
+      continue;
+    }
     const startsAt = Number(s.armedAt) + cfg.armDelay;
     if (win.validFrom < startsAt) {
       waiting ??= { kind: "wait", watchIx: ix, until: startsAt, reason: "arm delay" };
@@ -67,7 +76,7 @@ export async function decide(p: {
       const hq = assetQuorum(cfg, haven, obs, win.validUntil);
       if (!hq.fresh || !hq.agree || !hq.healthy) continue;
       const balance = w.balance(asset.asset);
-      let quote = quoteEvacuation(cfg, s, balance, q, hq, ix, hix, win.validFrom);
+      let quote = quoteEvacuation(cfg, s, balance, q, hq, ix, hix, evWin.validFrom, evWin.validUntil);
       if (quote.take <= 0n) {
         waiting ??= {
           kind: "wait",
@@ -82,7 +91,7 @@ export async function decide(p: {
         // Take only what the keeper can pay for.
         const want = (quote.take * have) / quote.owed;
         if (want <= 0n) continue;
-        quote = quoteEvacuation(cfg, s, balance, q, hq, ix, hix, win.validFrom, want);
+        quote = quoteEvacuation(cfg, s, balance, q, hq, ix, hix, evWin.validFrom, evWin.validUntil, want);
       }
       return { kind: "evacuate", watchIx: ix, havenIx: hix, quote };
     }

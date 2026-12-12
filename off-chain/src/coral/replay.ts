@@ -12,7 +12,7 @@
 
 import type { GuardConfig, PricedAsset, Rational, WatchState } from "./data.js";
 import { IDLE } from "./data.js";
-import { quoteEvacuation } from "./client.js";
+import { armExpiry, mayArm, quoteEvacuation } from "./client.js";
 import { lte, type Quorum } from "./pricing.js";
 
 export type PricePoint = { t: number; close: number; low: number };
@@ -114,18 +114,23 @@ export function replay(series: Series, holding = 100_000, profile: ReplayProfile
       recovered: !lte(price, line),
       healthy: false,
     };
-    if (state.armedAt === 0n) {
+    if (state.armedAt !== 0n && q.recovered) {
+      state = { ...state, armedAt: 0n };
+      actions.push({ t: now, kind: "disarm", price: p.close });
+    } else if (mayArm(profile, state, now)) {
       if (q.impaired && balance > 0n) {
         // The clock starts at the arm transaction's upper bound (a minute on).
         state = { ...state, armedAt: BigInt(now + 60_000) };
         firstArm ??= now;
         actions.push({ t: now, kind: "arm", price: p.close });
       }
-    } else if (q.recovered) {
-      state = { ...state, armedAt: 0n };
-      actions.push({ t: now, kind: "disarm", price: p.close });
-    } else if (now >= Number(state.armedAt) + profile.armDelay && balance > 0n) {
-      const quote = quoteEvacuation(config, state, balance, q, havenQuorum, 0, 0, now);
+    } else if (
+      now >= Number(state.armedAt) + profile.armDelay &&
+      now + 60_000 <= armExpiry(profile, state.armedAt) &&
+      balance > 0n
+    ) {
+      // Each keeper transaction asks for a one-minute validity window.
+      const quote = quoteEvacuation(config, state, balance, q, havenQuorum, 0, 0, now, now + 60_000);
       if (quote.take > 0n) {
         balance -= quote.take;
         received += quote.owed;

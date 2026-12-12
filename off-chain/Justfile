@@ -22,10 +22,11 @@ build: _install
 test: _install
     @npm run --silent test
 
-# Wallet, deployment, feed prices and guard state.
+# Run the keeper in a loop: arm, swap out or disarm whenever the guard allows it.
 dev: _install
-    npx tsx src/cli.ts status
+    npx tsx src/cli.ts keeper --loop
 
+# Wallet, deployment, feed prices and guard state.
 status: _install
     npx tsx src/cli.ts status
 
@@ -61,7 +62,7 @@ keeper-loop: _install
 withdraw coin amount: _install
     npx tsx src/cli.ts withdraw {{coin}} {{amount}}
 
-# Replay real depeg price histories (replay/data) through Coral and two baselines.
+# Replay real depeg price histories (src/coral/incidents) through Coral and two baselines.
 replay: _install
     npx tsx src/replay.ts
 

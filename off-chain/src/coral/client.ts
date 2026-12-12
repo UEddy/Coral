@@ -72,7 +72,7 @@ import {
   ownerSpendParts,
   publishReferenceScriptsParts,
 } from "./parts.js";
-import { BPS, decodeFeed, discountBps, quorumOf, type Quorum, type Reading, requiredPayout } from "./pricing.js";
+import { BPS, ceilDiv, decodeFeed, discountBps, lte, quorumOf, type Quorum, type Reading, requiredPayout } from "./pricing.js";
 import { coralFeedScript, coralGuardScript, mockStableScript, scriptAddress, scriptHash } from "./scripts.js";
 
 export type OutRef = { txHash: string; outputIndex: number };
@@ -205,8 +205,10 @@ export function demoGuardConfig(d: DemoDeployment, ownerKeyHash: string): GuardC
     discountMaxBps: 300,
     auctionLen: 1_800_000,
     // 0.1% of each payout to the operator, out of the keeper's 0.5-3% discount.
-    feeBps: 10,
+        feeBps: 10,
     feeTo: { kind: "key", hash: d.operatorKeyHash },
+    // Below half the line, Coral stops selling and the owner decides.
+    floorBps: 5_000,
   };
 }
 
@@ -464,6 +466,9 @@ export async function setupGuardedWallet(
   }
   if (p.config.feeBps < 0 || p.config.feeBps > p.config.discountMinBps) {
     throw new Error("the protocol fee must be between 0 and the minimum discount");
+  }
+    if (p.config.floorBps < 0 || p.config.floorBps >= 10_000) {
+    throw new Error("the price floor must be between 0 and just under the line (0 to 9999 bps)");
   }
   if (p.config.feeTo.kind === p.config.harbor.kind && p.config.feeTo.hash === p.config.harbor.hash) {
     throw new Error("the fee recipient must differ from the harbor");
@@ -931,8 +936,19 @@ export function windowBeforeExpiry(
 
 /** The protocol fee on a swap that owes `owed` of the haven coin (the guard's `protocol_fee`). */
 export function protocolFee(config: Partial<Pick<GuardConfig, "feeBps">>, owed: bigint): bigint {
-  // The incident replay models the owner's side only, with no fee set.
-  return (owed * BigInt(config.feeBps ?? 0)) / BPS;
+    // The incident replay models the owner's side only, with no fee set.
+  // Rounded up, as the guard does: splitting a swap cannot dodge the fee.
+  return ceilDiv(owed * BigInt(config.feeBps ?? 0), BPS);
+}
+
+/** The lowest price at which the guard sells a watched coin: `floorBps` of its line. */
+export function priceFloor(config: Partial<Pick<GuardConfig, "floorBps">>, w: PricedAsset): Rational {
+  return { num: w.threshold.num * BigInt(config.floorBps ?? 0), den: w.threshold.den * BPS };
+}
+
+/** Whether both sources price a watched coin at or above the owner's floor. */
+export function aboveFloor(config: Partial<Pick<GuardConfig, "floorBps">>, w: PricedAsset, q: Quorum): boolean {
+  return lte(priceFloor(config, w), q.low);
 }
 
 /** Where the protocol fee is paid: an address with no stake part for `feeTo`. */
@@ -975,7 +991,7 @@ export function quoteEvacuation(
   const base = newWindow ? balance : state.windowBase;
   const already = newWindow ? 0n : state.filled;
   const room = (base * BigInt(config.fillBps)) / BPS - already;
-  let take = room < balance ? room : balance;
+    let take = room < balance ? room : balance;
   if (want !== undefined && want < take) take = want;
   const discount = discountBps(
     lower - Number(state.armedAt + BigInt(config.armDelay)),
@@ -1025,13 +1041,17 @@ export async function evacuate(
   }
   const win = k.unchecked ? armWin : swapWindow(cfg, watchedAsset, obs, armWin, havenAsset);
   if (!win) throw new Error("the readings are older than one fill window: wait for newer readings");
+  const watchedQuorum = k.unchecked
+    ? assetQuorum(cfg, watchedAsset, obs, win.validUntil)
+    : swapQuorum(cfg, watchedAsset, obs, w.state[watchIx], win.validUntil);
+  if (!k.unchecked && !aboveFloor(cfg, watchedAsset, watchedQuorum)) {
+    throw new Error("a source prices the coin below the owner's floor: Coral stops selling and the owner decides");
+  }
   const quote = quoteEvacuation(
     cfg,
     w.state[watchIx],
     w.balance(watchedAsset.asset),
-    k.unchecked
-      ? assetQuorum(cfg, watchedAsset, obs, win.validUntil)
-      : swapQuorum(cfg, watchedAsset, obs, w.state[watchIx], win.validUntil),
+    watchedQuorum,
     k.unchecked ? assetQuorum(cfg, havenAsset, obs, win.validUntil) : havenQuorum(cfg, havenAsset, obs, win.validUntil),
     watchIx,
     havenIx,

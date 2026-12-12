@@ -177,6 +177,7 @@ async function refused(p: Promise<unknown>, why: string) {
       auctionLen: 600_000,
       feeBps: 10,
       feeTo: { kind: "key", hash: operator.keyHash },
+      floorBps: 5_000,
     };
     const setup = await setupGuardedWallet(ctx, owner.wallet, {
       config,
@@ -243,7 +244,13 @@ async function refused(p: Promise<unknown>, why: string) {
       /from before the arm/,
     );
     await refused(evacuate({ ...(await keeperIn()), ...unchecked }, 0, 0), "evacuate on the readings that armed");
-    // A reading made after the arm.
+    // Below the owner's floor (half the $0.97 line) Coral stops selling.
+    await publish({ ...CALM_MARKET, USDA: r(40, 100) });
+    await expect(evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0)).rejects.toThrow(
+      /below the owner's floor/,
+    );
+    await refused(evacuate({ ...(await keeperIn()), ...unchecked }, 0, 0), "sell below the owner's floor");
+    // A reading made after the arm, above the floor.
     await publish({ ...CALM_MARKET, USDA: r(90, 100) });
 
     // Underpaying the harbor is refused.
@@ -273,8 +280,8 @@ async function refused(p: Promise<unknown>, why: string) {
       (b) => b > ownerUsdmBefore,
     );
     expect(ownerUsdmAfter - ownerUsdmBefore).toBe(ev.quote.owed);
-    // The keeper paid the protocol fee on top: 0.1% of the payout, to the operator.
-    expect(ev.quote.fee).toBe(ev.quote.owed / 1_000n);
+    // The keeper paid the protocol fee on top: 0.1% of the payout (rounded up), to the operator.
+    expect(ev.quote.fee).toBe((ev.quote.owed + 999n) / 1_000n);
     const feeOut = (await provider.fetchUTxOs(evHash)).find(
       (u) => deserializeAddress(u.output.address).pubKeyHash === operator.keyHash,
     );

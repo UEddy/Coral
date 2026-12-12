@@ -26,7 +26,14 @@ export type ProviderConfig =
       /** Reach Koios through this base URL instead (e.g. a same-origin proxy in a browser app). */
       baseUrl?: string;
     }
-  | { kind: "blockfrost"; network: Network; apiKey: string };
+  | {
+      kind: "blockfrost";
+      network: Network;
+      /** A Blockfrost project key (when no base URL is given). */
+      apiKey: string;
+      /** A Blockfrost-compatible endpoint, such as Demeter's, whose URL carries the key. */
+      baseUrl?: string;
+    };
 
 export type ChainProvider = YaciProvider | KoiosProvider | BlockfrostProvider;
 
@@ -48,8 +55,9 @@ export function createProvider(c: ProviderConfig): ChainProvider {
       return c.apiKey
         ? new KoiosProvider(c.network === "mainnet" ? "api" : c.network, c.apiKey)
         : new KoiosProvider(c.network === "mainnet" ? "api" : c.network);
-    case "blockfrost":
-      return new BlockfrostProvider(c.apiKey);
+        case "blockfrost":
+      // Mesh treats a string starting with "http" as a base URL.
+      return c.baseUrl ? new BlockfrostProvider(c.baseUrl) : new BlockfrostProvider(c.apiKey);
   }
 }
 

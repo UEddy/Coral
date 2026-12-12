@@ -1,5 +1,5 @@
 {
-  "note": "Superseded on 12 Dec 2026 by the wallet in preprod.json. Its guard required readings made after the arm and added the protocol fee, but accepted a script harbor or fee recipient, ADA as a watched coin or haven, a haven reading up to max_feed_age old, and read a Charli3 datum without a precision key as whole units. Kept for the record. A keeper process left running from the v5 run armed this wallet once more on 12 Dec at 17:28 UTC (tx 4064e67fcc7822eff68763af77b81e27253cddbeb56629bf45ef664a3f680bff), when the v6 run moved the demo USDA feeds. Nothing left the wallet, and the arm expires on its own.",
+  "note": "Superseded on 12 Dec 2026 by the wallet in preprod-v6.json. Its guard required readings made after the arm and added the protocol fee, but accepted a script harbor or fee recipient, ADA as a watched coin or haven, a haven reading up to max_feed_age old, and read a Charli3 datum without a precision key as whole units. Kept for the record. A keeper process left running from the v5 run armed this wallet once more on 12 Dec at 17:28 UTC (tx 4064e67fcc7822eff68763af77b81e27253cddbeb56629bf45ef664a3f680bff), when the v6 run moved the demo USDA feeds. Nothing left the wallet, and the arm expires on its own.",
   "demo": {
     "networkId": 0,
     "operatorKeyHash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b",

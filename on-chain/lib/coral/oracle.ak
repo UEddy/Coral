@@ -75,8 +75,8 @@ pub fn decode_charli3(datum: Data, entry: Int) -> Reading {
   expect Some(price) = get(0)
   expect Some(created) = get(1)
   expect Some(expiry) = get(2)
-  // Charli3 feeds leave out key 3 at their default of 6 decimals: the live
-  // ADA/USD feed publishes 407740 for $0.40774.
+  // Charli3 feeds leave out key 3 at their default of 6 decimals: the ADA/USD
+  // feed on preprod (last updated December 2025) publishes 407740 for $0.40774.
   let precision = when get(3) is {
     Some(p) -> p
     None -> charli3_default_precision

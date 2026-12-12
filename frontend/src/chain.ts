@@ -26,12 +26,14 @@ import {
 
 const kind = (import.meta.env.VITE_PROVIDER ?? "koios").trim().toLowerCase();
 const apiKey = (import.meta.env.VITE_PROVIDER_API_KEY ?? "").trim();
+// A provider endpoint of your own, such as a Demeter Blockfrost or Koios URL that carries its key.
+const baseUrl = (import.meta.env.VITE_PROVIDER_URL ?? "").trim();
 
 export const providerConfig: ProviderConfig =
-  kind === "blockfrost" && apiKey
-    ? { kind: "blockfrost", network: "preprod", apiKey }
-    : // Same-origin: the dev server forwards /koios to preprod.koios.rest (see vite.config.ts).
-      { kind: "koios", network: "preprod", apiKey: apiKey || undefined, baseUrl: `${location.origin}/koios` };
+  kind === "blockfrost" && (apiKey || baseUrl)
+    ? { kind: "blockfrost", network: "preprod", apiKey, baseUrl: baseUrl || undefined }
+    : // Same-origin by default: the dev server forwards /koios to preprod.koios.rest (see vite.config.ts).
+      { kind: "koios", network: "preprod", apiKey: apiKey || undefined, baseUrl: baseUrl || `${location.origin}/koios` };
 
 export const providerName = providerConfig.kind === "blockfrost" ? "Blockfrost" : "Koios";
 

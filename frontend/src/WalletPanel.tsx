@@ -218,7 +218,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
               ))}
             </div>
           ) : (
-            <p className="note">Install a CIP-30 wallet (Eternl, Lace, Nami) set to preprod to sign.</p>
+            <p className="note">Install a CIP-30 wallet (Eternl or Lace) set to preprod to sign.</p>
           )
         ) : null}
         {!conn && decision && decisionCommand(decision) ? (

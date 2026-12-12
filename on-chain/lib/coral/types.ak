@@ -4,7 +4,8 @@
 use cardano/address.{Credential}
 use cardano/assets.{AssetName, PolicyId}
 
-/// A native asset, or ADA when `policy` is the empty bytestring.
+/// A native asset by policy and name. (ADA would have an empty policy; the
+/// guard refuses it as a watched coin or a haven.)
 pub type AssetId {
   policy: PolicyId,
   name: AssetName,
@@ -63,8 +64,8 @@ pub type PricedAsset {
 pub type GuardConfig {
   /// May spend freely (the Owner branch).
   owner: Credential,
-  /// Receives the haven coin on each evacuation. A plain credential (key or
-  /// script address), never a smart-wallet address.
+  /// Receives the haven coin on each evacuation: a key, never a script
+  /// (the payout carries the wallet input as its datum) and never the wallet.
   harbor: Credential,
   watched: List<PricedAsset>,
   havens: List<PricedAsset>,
@@ -91,6 +92,11 @@ pub type GuardConfig {
   /// nothing extra: the fee comes out of the keeper's discount.
   fee_bps: Int,
   fee_to: Credential,
+  /// Owner's price floor, in bps of each watched coin's line. A swap needs
+  /// both sources at or above `threshold × floor_bps / 10000`; below it Coral
+  /// stops selling and the owner decides. It caps what two colluding or
+  /// broken oracles can take. 0 turns it off.
+  floor_bps: Int,
 }
 
 /// Per watched coin, kept in the wallet datum under the guard's script hash.

@@ -126,6 +126,7 @@ const config =
     auction_len: hour,
     fee_bps: 0,
     fee_to: VerificationKey(fee_key),
+    floor_bps: 0,
   }
 
 // Prices are in thousandths of a USD.
@@ -1789,8 +1790,9 @@ test protocol_fee_is_a_share_of_the_payout() {
   and {
     guard.protocol_fee(fee_config, owed_at_start) == fee_at_start,
     guard.protocol_fee(config, owed_at_start) == 0,
-    // Rounds down: a dust swap owes no fee.
-    guard.protocol_fee(fee_config, 999) == 0,
+    // Rounds up: splitting a swap into dust cannot dodge the fee.
+    guard.protocol_fee(fee_config, 999) == 1,
+    guard.protocol_fee(fee_config, 1) == 1,
   }
 }
 
@@ -1849,15 +1851,17 @@ test prop_fee_never_exceeds_the_keeper_discount(
     fuzz.int_between(0, 50),
   ),
 ) {
-  // With `fee_bps` at most `discount_min_bps`, the keeper's margin covers it.
+  // With `fee_bps` at most `discount_min_bps`, the fee is at most the
+  // keeper's minimum discount on the same amount, both rounded up (so at most
+  // one base unit over it on a dust swap).
   let (owed, fee_bps) = x
   let fee = guard.protocol_fee(GuardConfig { ..config, fee_bps }, owed)
-  fee >= 0 && fee * 10_000 <= owed * config.discount_min_bps
+  fee >= 0 && fee <= pricing.ceil_div(owed * config.discount_min_bps, 10_000)
 }
 
 // ================================================================== Real Charli3 datum
 
-test charli3_decodes_the_live_preprod_ada_usd_feed() {
+test charli3_decodes_the_preprod_ada_usd_feed_datum() {
   // The Charli3 ADA/USD OracleFeed datum on preprod (tx 6f518a1d…f52#1, at
   // addr_test1wzn5ee2…u6a). It leaves out the precision key: 6 decimals.
   expect Some(datum) = cbor.deserialise(
@@ -1912,4 +1916,52 @@ test evacuate_accepts_a_haven_reading_inside_one_window() {
     c,
     evac_with_readings(now - 40 * minute, now - minute, now - 28 * minute),
   )
+}
+
+// ================================================================== Owner's price floor
+// Below `floor_bps` of the line on either source, Coral stops selling: two
+// colluding or broken oracles cannot sell the coin at any price.
+
+test evacuate_sells_above_the_floor() {
+  // Floor 96% of $0.97 = $0.9312; both USDA sources (0.94, 0.95) are above.
+  evac_under(
+    GuardConfig { ..config, floor_bps: 9_600 },
+    evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+  )
+}
+
+test evacuate_refuses_a_source_below_the_floor() {
+  // Floor 97% of $0.97 = $0.9409: the 0.94 source is below it.
+  !evac_under(
+    GuardConfig { ..config, floor_bps: 9_700 },
+    evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+  )
+}
+
+test evacuate_refuses_a_collapse_reported_by_both_sources() {
+  // Both sources at $0.01 (what two colluding feeds would report): owed at
+  // that price is tiny, and the floor refuses the sale outright.
+  let owed = 9_950
+  and {
+    evac_under(config, evac_tx(1_000_000, owed, 10, 10, 1000, 1002)),
+    !evac_under(
+      GuardConfig { ..config, floor_bps: 5_000 },
+      evac_tx(1_000_000, owed, 10, 10, 1000, 1002),
+    ),
+  }
+}
+
+test config_rejects_a_floor_at_or_above_the_line() {
+  and {
+    !guard.config_valid(GuardConfig { ..config, floor_bps: 10_000 }),
+    !guard.config_valid(GuardConfig { ..config, floor_bps: -1 }),
+    guard.config_valid(GuardConfig { ..config, floor_bps: 9_999 }),
+  }
+}
+
+test price_floor_is_a_share_of_the_line() {
+  guard.price_floor(
+    GuardConfig { ..config, floor_bps: 5_000 },
+    watched(usda, "USDA", "CER/USDA-USD/3"),
+  ) == Rational(97 * 5_000, 100 * 10_000)
 }

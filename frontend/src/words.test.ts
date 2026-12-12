@@ -92,7 +92,7 @@ describe("gauge verdicts", () => {
     expect(gaugeVerdict("watched", q({ impaired: false, recovered: false })).text).toMatch(/One source/);
   });
 
-  it("refuses a haven below its floor", () => {
+  it("refuses a haven below its line", () => {
     expect(gaugeVerdict("haven", q({ healthy: false })).tone).toBe("below");
     expect(gaugeVerdict("haven", q({})).tone).toBe("healthy");
   });

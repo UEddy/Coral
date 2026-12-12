@@ -6,7 +6,7 @@ import { PREPROD_RUN } from "./preprodRun";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
-const RUN_AT = Date.UTC(2026, 11, 12, 17, 27);
+const RUN_AT = Date.UTC(2026, 11, 12, 21, 20);
 const RUN_LABEL = "12 Dec depeg";
 
 export function App() {
@@ -78,8 +78,9 @@ export function App() {
                     <Gauge key={g.coin} g={g} />
                   ))}
                   <p className="sources-key">
-                    The operator moved both USDA sources to $0.90. A keeper armed the wallet and, on newer readings, swapped
-                    out 500, 250 and 125 USDA in three windows, each paid to the owner in USDM. <a href="#run">See the transactions</a>.
+                    The operator crashed both USDA sources to $0.40, below the owner's floor: a keeper armed the wallet and
+                    sold nothing. Back at $0.90, it swapped out 500, 250 and 125 USDA in three windows, each paid to the owner
+                    in USDM. <a href="#run">See the transactions</a>.
                   </p>
                 </>
               ) : (
@@ -121,7 +122,7 @@ export function App() {
                   time, holders had to decide alone, and fast, whether to sell.
                 </p>
                 <p>
-                  Selling fast is a risk of its own. In November 2025 one trade through a $1.9 million USDA pool lost more
+                  Trading fast is a risk of its own. In November 2025 one trade through a $1.9 million USDA pool lost more
                   than $6 million to slippage. My replay shows the same effect: selling 1 million coins in one swap in a pool
                   that size kept under half their value. Coral's slices kept over 70%.
                 </p>
@@ -152,8 +153,8 @@ export function App() {
           <section className="block" id="run" aria-labelledby="run-title">
             <h2 id="run-title">A depeg, run on preprod</h2>
             <p className="lede">
-              On 12 December the operator pushed the demo USDA feeds to $0.90, and a keeper with its own key took over.
-              These are the transactions, in order. Each one passed the guard on chain.
+              On 12 December the operator crashed the demo USDA feeds to $0.40, below the owner's floor, then brought them back to $0.90. A keeper with its own key did the rest.
+              These are the transactions, in order. Each keeper and owner transaction passed the guard on chain.
             </p>
             <ol className="run">
               {PREPROD_RUN.map((r) => (
@@ -176,7 +177,7 @@ export function App() {
             <p className="lede">
               Each incident, hour by hour, under Coral's rules, sold into a pool the size of USDA's. Selling 100,000
               coins in one swap there filled at $0.84 to $0.88. Coral sells in slices a keeper can resell, and ended ahead
-              of that sale in four of the five incidents, and in all five at $1M. Switch to a deep market for the best
+              of that sale in four of the five incidents (in two by waiting the dip out), and in all five at $1M. Switch to a deep market for the best
               case for a stop-loss, or drag the line.
             </p>
             <Replay />
@@ -185,8 +186,8 @@ export function App() {
           <section className="block" id="rules" aria-labelledby="rules-title">
             <h2 id="rules-title">What Coral checks before it acts</h2>
             <p className="lede">
-              The wallet's contract enforces these rules, so no keeper can skip them. They assume the two price sources do not lie
-              together; the threat model covers what happens if they do.
+              The wallet's contract enforces these rules, so no keeper can skip them. If both price sources lied together, your floor caps the damage:
+              below it, Coral stops selling and leaves the decision to you.
             </p>
             <ol className="rules">
               <li>
@@ -203,7 +204,8 @@ export function App() {
               <li>
                 <h3>Swap out</h3>
                 <p>
-                  Only that coin leaves, up to half the balance per window. You receive a healthy stablecoin at the cautious price,
+                  Only that coin leaves, up to half the balance per window, and only while both sources price it at or above your floor
+                  (half your line in the demo). You receive a healthy stablecoin at the cautious price,
                   less a discount that starts at 0.5% and grows to 3%. The keeper also pays a 0.1% protocol fee on top; your
                   payout stays the same.
                 </p>
@@ -234,7 +236,7 @@ export function App() {
           <div>
             <h2>Built with</h2>
             <ul>
-              <li>ContractsLibrary: the smart wallet, Settings and withdraw-zero conventions Coral plugs into</li>
+              <li>contracts-library: the smart wallet, Settings and withdraw-zero conventions Coral plugs into</li>
               <li>cardano-init, Aiken, MeshJS and Yaci DevKit</li>
               <li>Koios or Blockfrost for chain data; price histories from Coinbase, Bitstamp and CoinGecko</li>
             </ul>

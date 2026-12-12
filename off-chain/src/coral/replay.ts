@@ -20,7 +20,7 @@
 
 import type { GuardConfig, PricedAsset, Rational, WatchState } from "./data.js";
 import { IDLE } from "./data.js";
-import { armExpiry, mayArm, quoteEvacuation } from "./client.js";
+import { aboveFloor, armExpiry, mayArm, quoteEvacuation } from "./client.js";
 import { lte, type Quorum } from "./pricing.js";
 
 export type PricePoint = { t: number; close: number; low: number };
@@ -31,6 +31,8 @@ export type ReplayProfile = Pick<
   "armDelay" | "fillBps" | "fillWindow" | "discountMinBps" | "discountMaxBps" | "auctionLen"
 > & {
   threshold: number;
+  /** The owner's price floor, in bps of the line (see GuardConfig.floorBps); omit for none. */
+  floorBps?: number;
   /** A constant-product pool both strategies sell into; omit for no slippage. */
   pool?: Pool;
 };
@@ -173,7 +175,8 @@ export function replay(series: Series, holding = 100_000, profile: ReplayProfile
     } else if (
       now >= Number(state.armedAt) + profile.armDelay &&
       now + 60_000 <= armExpiry(profile, state.armedAt) &&
-      balance > 0n
+      balance > 0n &&
+      aboveFloor(profile, config.watched[0], q)
     ) {
       // Each keeper transaction asks for a one-minute validity window.
       let quote = quoteEvacuation(config, state, balance, q, havenQuorum, 0, 0, now, now + 60_000);

@@ -66,7 +66,12 @@ export function Replay() {
   const fromY = (y: number) => pMin + (1 - (y - PAD.t) / (PRICE_H - PAD.t - PAD.b)) * (pMax - pMin);
 
   const vMax = Math.max(...result.curve.map((c) => Math.max(c[1], c[2], c[3])));
-  const vy = (v: number) => PAD.t + (1 - v / vMax) * (VALUE_H - PAD.t - PAD.b);
+  // Zoom in when all three lines stay high (the recovered depegs), so their gaps show;
+  // keep $0 in view when a line falls far (UST).
+  const vLow = Math.min(...result.curve.map((c) => Math.min(c[1], c[2], c[3])));
+  const step = holding / 20;
+  const vMin = vLow > 0.6 * vMax ? Math.floor(vLow / step) * step : 0;
+  const vy = (v: number) => PAD.t + (1 - (v - vMin) / (vMax - vMin)) * (VALUE_H - PAD.t - PAD.b);
 
   const clampLine = (v: number) => Math.round(Math.min(MAX_LINE, Math.max(MIN_LINE, v)) * 100) / 100;
 
@@ -87,7 +92,7 @@ export function Replay() {
 
   const evacs = result.coral.actions.filter((a) => a.kind === "evacuate");
   const priceTicks = [pMin, (pMin + pMax) / 2, pMax].map((p) => Math.round(p * 100) / 100);
-  const valueTicks = [0, vMax / 2, vMax];
+  const valueTicks = [vMin, (vMin + vMax) / 2, vMax];
 
   return (
     <div>

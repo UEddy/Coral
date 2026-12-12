@@ -31,7 +31,8 @@ export function loadEnv(envFiles = ["../.env", ".env.local", ".env"]): EnvResult
   const network = (process.env.CARDANO_NETWORK || "preprod").trim() as Network;
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
   const kind = (process.env.PROVIDER || "koios").trim().toLowerCase();
-  const apiKey = (process.env.PROVIDER_API_KEY ?? "").trim();
+    const apiKey = (process.env.PROVIDER_API_KEY ?? "").trim();
+  const baseUrl = (process.env.PROVIDER_URL ?? "").trim();
   const mnemonic = (process.env.MNEMONIC ?? "").trim();
 
   const missing: string[] = [];
@@ -40,11 +41,11 @@ export function loadEnv(envFiles = ["../.env", ".env.local", ".env"]): EnvResult
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
-  } else if (kind === "blockfrost") {
-    if (!apiKey) missing.push("PROVIDER_API_KEY (a Blockfrost project key)");
-    provider = { kind: "blockfrost", network, apiKey };
+    } else if (kind === "blockfrost") {
+    if (!apiKey && !baseUrl) missing.push("PROVIDER_API_KEY (a Blockfrost project key) or PROVIDER_URL");
+    provider = { kind: "blockfrost", network, apiKey, baseUrl: baseUrl || undefined };
   } else if (kind === "koios") {
-    provider = { kind: "koios", network, apiKey: apiKey || undefined };
+    provider = { kind: "koios", network, apiKey: apiKey || undefined, baseUrl: baseUrl || undefined };
   } else {
     missing.push("PROVIDER (koios | blockfrost)");
     provider = { kind: "koios", network };

@@ -72,7 +72,17 @@ pub fn evacuation_feed_age(c: GuardConfig) -> Int {
 
 /// The protocol fee on a swap that owes `owed` of the haven coin.
 pub fn protocol_fee(c: GuardConfig, owed: Int) -> Int {
-  owed * c.fee_bps / pricing.bps_denominator
+  // Rounded up, so splitting a swap into dust cannot dodge the fee.
+  pricing.ceil_div(owed * c.fee_bps, pricing.bps_denominator)
+}
+
+/// The lowest price at which Coral sells a watched coin: `floor_bps` of its
+/// line.
+pub fn price_floor(c: GuardConfig, w: PricedAsset) -> Rational {
+  Rational(
+    w.threshold.num * c.floor_bps,
+    w.threshold.den * pricing.bps_denominator,
+  )
 }
 
 /// The keeper paid the protocol fee in the haven coin, to `fee_to`, in an
@@ -142,6 +152,8 @@ pub fn config_valid(c: GuardConfig) -> Bool {
     // datum; a Plutus script expecting its own datum type could never spend it.
     is_key(c.harbor),
     is_key(c.fee_to),
+    c.floor_bps >= 0,
+    c.floor_bps < pricing.bps_denominator,
   }
 }
 
@@ -383,7 +395,7 @@ pub fn validate(
       // The impaired coin's price must come from readings made after the arm
       // and no older than one window: the reading that armed cannot also
       // sell, and one reading sells at most one window's allowance.
-      let (_wlo, whi) = oracle.quorum_since(
+      let (wlo, whi) = oracle.quorum_since(
         self,
         w,
         upper,
@@ -446,8 +458,10 @@ pub fn validate(
       )
       expect Some(harbor_out) = list.at(self.outputs, harbor_out_ix)
       and {
-        // Still impaired, and the haven is healthy.
+        // Still impaired, but not below the owner's floor on either source,
+        // and the haven is healthy.
         pricing.lte(whi, w.threshold),
+        pricing.lte(price_floor(config, w), wlo),
         pricing.lte(h.threshold, hlo),
         filled * pricing.bps_denominator <= base * config.fill_bps,
         harbor_out.address.payment_credential == config.harbor,

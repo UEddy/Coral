@@ -54,6 +54,7 @@ td.num, th.num { text-align: right; }
 .flow .who { margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--kelp); }
 .strip { width: 100%; height: 150px; display: block; }
 .chart { background: var(--foam); border-radius: 24px; padding: 22px 24px 8px; }
+.run-table td { padding-top: 7px; padding-bottom: 7px; }
 </style>
 </head>
 <body>
@@ -92,9 +93,10 @@ td.num, th.num { text-align: right; }
         <li><b>Arm, then wait</b><span>a sale needs a second, newer reading</span></li>
         <li><b>Leave in slices</b><span>part of the balance per window, never all at once</span></li>
         <li><b>Paid in the same transaction</b><span>a healthy stablecoin, at the cautious price</span></li>
+        <li><b>Stops at your floor</b><span>below it, Coral sells nothing and you decide</span></li>
       </ul>
     </div>
-    <div class="panel" style="padding:0;overflow:hidden"><img style="border-radius:0" src="img/tide-board.png" alt="The Coral app's price board during the preprod depeg: USDA below its line on both sources" /></div>
+    <div class="panel" style="padding:0;overflow:hidden;width:fit-content;justify-self:end;align-self:center"><img style="border-radius:0;max-height:560px;width:auto;display:block" src="img/tide-board.png" alt="The Coral app's price board during the preprod depeg: USDA below its line on both sources" /></div>
   </div>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>3</span></div>
 </section>
@@ -118,10 +120,10 @@ td.num, th.num { text-align: right; }
   <g fill="#ee5d50"><rect x="520" y="128" width="40" height="8" rx="4"/><rect x="620" y="128" width="40" height="8" rx="4"/><rect x="720" y="128" width="40" height="8" rx="4"/></g>
 </svg>
   <div class="flow">
-    <div class="step"><div class="n">1</div><b>Both sources fall below</b><span>Two feeds from different providers, fresh and within 1% of each other, both put the coin under the owner's line.</span></div>
+    <div class="step"><div class="n">1</div><b>Both sources fall below</b><span>Two feeds that share no source, fresh and within 1% of each other, both put the coin under the owner's line.</span></div>
     <div class="step"><div class="n">2</div><b>Arm</b><span>The guard records the time. Nothing leaves the wallet.</span><div class="who">any keeper</div></div>
     <div class="step"><div class="n">3</div><b>Wait</b><span>The arm delay passes and the oracles publish again. The reading that armed can never sell.</span></div>
-    <div class="step act"><div class="n">4</div><b>Swap out in slices</b><span>Up to half the balance per window. The keeper pays a healthy coin to the owner in the same transaction, at the guard's price less 0.5%, rising to 3%.</span><div class="who">any keeper</div></div>
+    <div class="step act"><div class="n">4</div><b>Swap out in slices</b><span>Up to half the balance per window, never below the owner's floor. The keeper pays a healthy coin to the owner in the same transaction, at the guard's price less 0.5%, rising to 3%.</span><div class="who">any keeper</div></div>
     <div class="step"><div class="n">5</div><b>Disarm</b><span>Both sources back above the line: swaps stop. The owner can withdraw at any time.</span><div class="who">any keeper, or the owner</div></div>
   </div>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>4</span></div>
@@ -130,8 +132,8 @@ td.num, th.num { text-align: right; }
 <!-- 4 Proof -->
 <section class="slide">
   <h2 style="max-width:none;margin-bottom:12px">It already ran a depeg on preprod.</h2>
-  <p class="lead" style="max-width:70ch;font-size:21px;margin-bottom:18px">USDA pushed to $0.90. A keeper armed and, on readings made after the arm, swapped out 500, 250 and 125 USDA in three windows as its discount rose from 0.51% to 2.59%, paying a 0.1% protocol fee each time, then disarmed. Operator, keeper and owner each used their own key; each transaction passed the guard on chain.</p>
-  <table style="font-size:17px"><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>USDA falls to $0.90</b></td><td style="color:var(--depth);font-size:17px">both sources updated</td><td class="num" style="font-size:15px;color:var(--depth)">91e6916c…2f48</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Arm</b></td><td style="color:var(--depth);font-size:17px">both below the line; nothing leaves</td><td class="num" style="font-size:15px;color:var(--depth)">bbf7095d…ef07</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>A reading made after the arm</b></td><td style="color:var(--depth);font-size:17px">the arming reading cannot sell</td><td class="num" style="font-size:15px;color:var(--depth)">80c50c8d…7a46</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 500 USDA</b></td><td style="color:var(--depth);font-size:17px">≥ 447.705 USDM to the owner, discount 0.51%</td><td class="num" style="font-size:15px;color:var(--depth)">0aeb1452…3139</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 250 USDA</b></td><td style="color:var(--depth);font-size:17px">half of what was left, discount 1.57%</td><td class="num" style="font-size:15px;color:var(--depth)">e6a6686e…11f8</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 125 USDA</b></td><td style="color:var(--depth);font-size:17px">half again, discount 2.59%</td><td class="num" style="font-size:15px;color:var(--depth)">77e1c415…cf2a</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>USDA back to $1</b></td><td style="color:var(--depth);font-size:17px">both sources updated</td><td class="num" style="font-size:15px;color:var(--depth)">e8f54d14…d019</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Disarm</b></td><td style="color:var(--depth);font-size:17px">both above the line; swaps stop</td><td class="num" style="font-size:15px;color:var(--depth)">7c97cf20…0baa</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Owner</td><td><b>Owner withdraws 100 DJED</b></td><td style="color:var(--depth);font-size:17px">owner signs; the guard steps aside</td><td class="num" style="font-size:15px;color:var(--depth)">2fa501b7…b2d7</td></tr></table>
+  <p class="lead" style="max-width:70ch;font-size:21px;margin-bottom:18px">USDA crashed to $0.40, below the owner's floor: a keeper armed and sold nothing. Back at $0.90, it swapped out 500, 250 and 125 USDA in three windows as its discount rose from 0.71% to 2.92%.</p>
+  <table class="run-table" style="font-size:16px"><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>USDA collapses to $0.40</b></td><td style="color:var(--depth);font-size:17px">both sources updated</td><td class="num" style="font-size:15px;color:var(--depth)">65cdbd1a…c762</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Arm</b></td><td style="color:var(--depth);font-size:17px">both below the line; nothing leaves</td><td class="num" style="font-size:15px;color:var(--depth)">4dacec7b…86b9</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>A fresh reading below the owner's floor</b></td><td style="color:var(--depth);font-size:17px">under the floor: no swap</td><td class="num" style="font-size:15px;color:var(--depth)">81027d12…9d1c</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>USDA back up to $0.90</b></td><td style="color:var(--depth);font-size:17px">above the floor, after the arm</td><td class="num" style="font-size:15px;color:var(--depth)">4e9af025…9330</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 500 USDA</b></td><td style="color:var(--depth);font-size:17px">≥ 446.805 USDM to the owner, discount 0.71%</td><td class="num" style="font-size:15px;color:var(--depth)">a996adef…d705</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 250 USDA</b></td><td style="color:var(--depth);font-size:17px">half of what was left, discount 1.81%</td><td class="num" style="font-size:15px;color:var(--depth)">aac14df2…893f</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 125 USDA</b></td><td style="color:var(--depth);font-size:17px">half again, discount 2.92%</td><td class="num" style="font-size:15px;color:var(--depth)">ca5ae85e…5803</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>USDA back to $1</b></td><td style="color:var(--depth);font-size:17px">both sources updated</td><td class="num" style="font-size:15px;color:var(--depth)">cae7e5af…766b</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Disarm</b></td><td style="color:var(--depth);font-size:17px">both above the line; swaps stop</td><td class="num" style="font-size:15px;color:var(--depth)">d2502394…6e98</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Owner</td><td><b>Owner withdraws 100 DJED</b></td><td style="color:var(--depth);font-size:17px">owner signs; the guard steps aside</td><td class="num" style="font-size:15px;color:var(--depth)">b67e8564…8345</td></tr></table>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>5</span></div>
 </section>
 
@@ -196,9 +198,9 @@ td.num, th.num { text-align: right; }
 <!-- 6 Why now -->
 <section class="slide">
   <h2>Why this is possible now, and not before.</h2>
-  <ul class="plain" style="max-width:54ch">
-    <li><b>Smart wallets with spender scripts</b><span>ContractsLibrary lets a rule run inside the wallet on each spend. Coral is one such rule.</span></li>
-    <li><b>Two separate oracle networks</b><span>Charli3 and Orcfax both publish prices on chain, so a two-source quorum is practical. The guard already decodes a real Charli3 datum.</span></li>
+  <ul class="plain" style="max-width:66ch">
+    <li><b>Smart wallets with spender scripts</b><span>contracts-library lets a rule like Coral run inside the wallet on each spend.</span></li>
+    <li><b>Two separate oracle networks</b><span>Charli3 and Orcfax both publish on chain. Their preprod feeds are stale, so the demo mocks their layouts; the guard decodes a real Charli3 datum.</span></li>
     <li><b>Withdraw-0 checks</b><span>One script validates the whole transaction once, so a wallet rule stays cheap to run on each spend.</span></li>
     <li><b>Repeated small depegs</b><span>Three Cardano depegs in 2026 alone, each a day of manual decisions for holders.</span></li>
   </ul>
@@ -234,8 +236,8 @@ td.num, th.num { text-align: right; }
   <div class="cols">
     <div>
       <div class="stat">0.30% <span style="font-size:32px">a year</span></div>
-      <div class="stat-label">of each guarded balance, invoiced, for a keeper that stays online with haven coins ready. Separately, the guard sends 0.1% of each swap to the protocol, paid by the keeper out of its discount.</div>
-      <p class="note" style="font-size:17px">A treasury guarding $1M pays $3,000 a year: less than one rushed exit at a 1% loss.</p>
+      <div class="stat-label">of each guarded balance, invoiced, for a keeper that stays online with haven coins ready.</div>
+      <p class="note" style="font-size:17px">A treasury guarding $1M pays $3,000 a year: less than one rushed exit at a 1% loss. The guard also sends 0.1% of each payout to the protocol, paid by the keeper out of its discount.</p>
     </div>
     <div>
       <table>
@@ -244,7 +246,7 @@ td.num, th.num { text-align: right; }
         <tr><td>Part-time maintenance</td><td class="num">$24,000</td></tr>
         <tr class="hl"><td>Break-even guarded balance</td><td class="num">$8.8M</td></tr>
       </table>
-      <p class="note">$8.8M is about 15% of Cardano stablecoins today (~$57M, DefiLlama, Nov 2026). The audit is a one-off cost, funded outside fees.</p>
+      <p class="note">$8.8M is about 15% of Cardano stablecoins today ($56–59M, DefiLlama, Nov 2026). The audit is a one-off cost, funded outside fees.</p>
     </div>
   </div>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>10</span></div>
@@ -274,7 +276,7 @@ td.num, th.num { text-align: right; }
     <tr><td>DEX limit order</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">no</td><td class="no">no</td></tr>
     <tr class="hl"><td>Coral</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes, on chain</td><td class="yes">yes, by window</td></tr>
   </table>
-  <p class="note">The trade-off: Coral exits in slices, so a crash in a single hour costs it more than an instant sale would.</p>
+  <p class="note">The trade-off: Coral exits in slices, so a crash in a single hour costs it more than an instant sale would. Below the owner's floor it stops selling.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>12</span></div>
 </section>
 
@@ -283,7 +285,7 @@ td.num, th.num { text-align: right; }
   <h2>From preprod to mainnet in three steps.</h2>
   <ul class="plain" style="max-width:60ch">
     <li><b>1. Live oracles</b><span>Read real Charli3 and Orcfax outputs in place of the demo feeds, checking each feed's policy and newest datum, not only its NFT.</span></li>
-    <li><b>2. Review and audit</b><span>Contract review with the ContractsLibrary team, then an external audit.</span></li>
+    <li><b>2. Review and audit</b><span>Contract review with the contracts-library team, then an external audit.</span></li>
     <li><b>3. Two design partners</b><span>Treasuries that hold Cardano stablecoins, guarded on mainnet with small balances first.</span></li>
     <li><b>Throughout: a funded keeper</b><span>One keeper holding haven coins for the partners, while the open keeper stays available to anyone.</span></li>
   </ul>
@@ -295,7 +297,7 @@ td.num, th.num { text-align: right; }
   <h2>A team of one, and the ask</h2>
   <p class="ask">The Cardano Foundation's mainnet support and alwaystrue's technical help, to ship Coral on mainnet with live oracles and two treasury partners.</p>
   <div class="big-line"></div>
-  <p class="lead">Built by team Eddy (UEddy) during the hackathon: three validators with 117 on-chain tests (6 of them property-based), a devnet end-to-end test that CI runs on each push, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
+  <p class="lead">Built by team Eddy (UEddy) during the hackathon: three validators with 122 on-chain tests (6 of them property-based), a devnet end-to-end test that CI runs on each push, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>github.com/UEddy/Coral</span></div>
 </section>
 

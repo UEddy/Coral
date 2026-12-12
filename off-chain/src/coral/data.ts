@@ -46,8 +46,10 @@ export type GuardConfig = {
   auctionLen: number;
   /** Protocol fee (bps of the haven coin owed), paid by the keeper on top of the harbor payout. */
   feeBps: number;
-  /** Receives the protocol fee. */
+    /** Receives the protocol fee. */
   feeTo: Credential;
+  /** Owner's price floor (bps of each watched coin's line): below it on either source, no swap. 0 = off. */
+  floorBps: number;
 };
 
 export type WatchState = {
@@ -100,8 +102,9 @@ export function guardConfigToData(c: GuardConfig): Data {
     c.discountMinBps,
     c.discountMaxBps,
     c.auctionLen,
-    c.feeBps,
+        c.feeBps,
     credentialToData(c.feeTo),
+    c.floorBps,
   ]);
 }
 

@@ -25,6 +25,7 @@ import {
   swapQuorum,
   swapWindow,
   havenQuorum,
+  aboveFloor,
 } from "./client.js";
 
 export type KeeperDecision =
@@ -85,6 +86,11 @@ export async function decide(p: {
     }
     const sq = swapQuorum(cfg, asset, obs, s, evWin.validUntil);
     if (!sq.fresh || !sq.agree || !sq.impaired) continue;
+    if (!aboveFloor(cfg, asset, sq)) {
+      // Below the owner's floor the guard refuses any swap: the owner decides.
+      waiting ??= { kind: "wait", watchIx: ix, until: p.now + 60_000, reason: "below the owner's floor" };
+      continue;
+    }
     for (const [hix, haven] of cfg.havens.entries()) {
       // The haven is priced from readings no older than one window, too.
       const hWin = swapWindow(cfg, asset, obs, armWin, haven);

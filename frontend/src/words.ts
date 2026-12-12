@@ -49,7 +49,7 @@ export function gaugeVerdict(role: "watched" | "haven", q: Quorum): Verdict {
   if (role === "haven")
     return q.healthy
       ? { text: "Healthy: Coral pays out in it", tone: "healthy" }
-      : { text: "Below its floor: Coral will not pay out in it", tone: "below" };
+      : { text: "Below its line: Coral will not pay out in it", tone: "below" };
   if (q.impaired) return { text: "Below your line on both sources", tone: "below" };
   if (q.recovered) return { text: "Above your line on both sources", tone: "" };
   return { text: "One source is at or below your line", tone: "" };

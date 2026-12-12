@@ -251,7 +251,7 @@ async function main() {
       const spec = needWallet();
       const d = needDemo();
       const loop = args.includes("--loop");
-      do {
+      const once = async () => {
         const feedUtxos = Object.values(await fetchDemoFeeds(ctx, d));
         const now = await chainTime(provider);
         const mine = await provider.fetchAddressUTxOs(address);
@@ -261,8 +261,13 @@ async function main() {
         console.log(`[${new Date(now).toISOString()}] ${JSON.stringify(decision, (_k, v) => (typeof v === "bigint" ? v.toString() : v))}`);
         const built = await act({ ctx, keeper: wallet, spec, feedUtxos, now }, decision);
         if (built) await submit(built, decision.kind, true);
-        if (loop) await new Promise((res) => setTimeout(res, 20_000));
-      } while (loop);
+      };
+      if (!loop) return once();
+      // A long-running keeper outlives a provider's bad moments: log, wait, try again.
+      for (;;) {
+        await once().catch((e) => console.error(`[${new Date().toISOString()}] ✗ ${describeError(e)} (trying again)`));
+        await new Promise((res) => setTimeout(res, 20_000));
+      }
       return;
     }
 

@@ -109,10 +109,10 @@ Deployed on 12 Dec 2026. The record is [`off-chain/src/deployments/preprod.json`
 
 | Script | Hash / policy ID | Address |
 |---|---|---|
-| `coral_guard`: withdraw-0 spender (script hash, reward address) | `2f0b7ad66b9101504d92e0278da5fc57b37e5b828a80b21601274550` | `stake_test17qhsk7kkdwgsz5zdjtsz0rd9l3tmxljms29gpvskqyn525qdw6kes` |
-| Smart wallet (contracts-library): script hash and wallet NFT policy | `91733719cb19e88d7b0c92128ed4ee987dec774f1c32e30cd19f4f0f` | `addr_test1wzghxdceevv73rtmpjfp9rk5a6v8mmrhfuwr9ccv6x057rc7krw65` |
-| Members Settings (contracts-library): policy | `09290bc2f891a57b8389aac523ccb4f92cb22c470d9b5f8e78a2b69d` | `addr_test1wqyjjz7zlzg627ur3x4v2g7vknujev3vguxekhuw0z3td8gxasdct` |
-| Deposit allow-list (contracts-library `asset_deposit_allow_list`): depositor (script hash, reward address) | `99021733706984d42a4f4ad1bcec85726c293924073c9ca28ce28642` | `stake_test17zvsy9enwp5cf4p2fa9dr08vs4exc2feysrne89z3n3gvssz3ckyv` |
+| `coral_guard`: withdraw-0 spender (script hash, reward address) | `85e4539e785fe1e9f512bc38a9f29039ba55e4fc5126e713951c483e` | `stake_test17zz7g5u70p07r604z27r320jjqum540yl3gjdecnj5wys0spzdutm` |
+| Smart wallet (contracts-library): script hash and wallet NFT policy | `291c3ca4e4bbec713d558b61610e97fb1feea97cef2a12ca86e6be71` | `addr_test1wq53c09yuja7cufa2k9kzcgwjla3lm4f0nhj5yk2smntuugq38nfp` |
+| Members Settings (contracts-library): policy | `c7b83949e4033ac6328fbc86b2a4c7d54fce9e3bac3daf65687e37a4` | `addr_test1wrrmsw2fuspn433j377gdv4ycl25ln578wkrmtm9dplr0fqevy47a` |
+| Deposit allow-list (contracts-library `asset_deposit_allow_list`): depositor (script hash, reward address) | `a424568ad77b17e39ce99c3477dbc64806fd000cff298791dcc1fd31` | `stake_test17zjzg4526aa30cuuaxwrga7mceyqdlgqpnljnpu3mnql6vg57l3ue` |
 | `mock_stable`: demo USDA, DJED, USDM (policy; its address holds the reference scripts) | `460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973` | `addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5` |
 | `coral_feed`: demo price feed NFTs (policy; the feeds sit at the operator's address) | `a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423` | `addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q` |
 
@@ -132,18 +132,18 @@ The demo wallet held 1,000 test USDA and 500 test DJED, with its depeg line at $
 
 | Step | What the guard allowed | Transaction |
 |---|---|---|
-| USDA falls to $0.90 | operator update of both sources | [`8846912eae…`](https://preprod.cardanoscan.io/transaction/8846912eae62a4faeee30fa7038ad73f6c10da4c5d439f107581d6328cdf740e) |
-| Arm | both sources below the line; nothing leaves | [`3a9c25393c…`](https://preprod.cardanoscan.io/transaction/3a9c25393c0fa1321e67db95886e5641e9761d61a43cf7d6bf4c69285912f893) |
-| Swap out 500 USDA | 500 USDA out, at least 447.66 USDM to the owner (discount 0.52%) | [`2d78041ed2…`](https://preprod.cardanoscan.io/transaction/2d78041ed250379aba5c89e7ce37ef829e37c17b5a0fb34296a05d6841c6a967) |
-| Swap out 250 USDA | 250 USDA out, half of what was left, at least 220.8375 USDM (discount 1.85%) | [`7b6d1687e6…`](https://preprod.cardanoscan.io/transaction/7b6d1687e6d8638118bc56cae0fcb43981f78ee317f84d964735417cf80b444a) |
-| Swap out 125 USDA | 125 USDA out, at least 109.125 USDM (discount 3%, the cap) | [`cc2bce0815…`](https://preprod.cardanoscan.io/transaction/cc2bce08153f7f3374471405175971d41ff852e2424e4df93c55b2c28d89a9fc) |
-| USDA back to $1 | operator update | [`f5a92ba486…`](https://preprod.cardanoscan.io/transaction/f5a92ba4865450c5fd270a649775063570d578038683a468e96b616a74a6070d) |
-| Disarm | both sources above the line | [`1319fec60b…`](https://preprod.cardanoscan.io/transaction/1319fec60b5e11489b7aa0b3bf7eff929306394a0548b92601335c5c72c2033b) |
-| Owner withdraws 100 DJED | owner signature; the guard steps aside | [`13f3ca54a3…`](https://preprod.cardanoscan.io/transaction/13f3ca54a3ebac4c1801109da5b7f35ad318ae2a2e3929d75f1c6a688b2b17bd) |
+| USDA falls to $0.90 | operator update of both sources | [`75ad2583c3…`](https://preprod.cardanoscan.io/transaction/75ad2583c39437a13481fbc2870465c6ab08eb858b8c65bda9d019593f7aca1b) |
+| Arm | both sources below the line; nothing leaves | [`37e9023489…`](https://preprod.cardanoscan.io/transaction/37e9023489849e11908f93e13c12a813f7130ce95c03eefc58a08c41c4fcf76a) |
+| Swap out 500 USDA | 500 USDA out, at least 447.66 USDM to the owner (discount 0.52%) | [`9799f29b44…`](https://preprod.cardanoscan.io/transaction/9799f29b4494fb8a885156bd320ef86b0e39fabb557b956ee1d9640f8322b354) |
+| Swap out 250 USDA | 250 USDA out, half of what was left, at least 220.9275 USDM (discount 1.81%) | [`2ccdd358ab…`](https://preprod.cardanoscan.io/transaction/2ccdd358ab8731cb0b3bd85b61798ef05e2326a35c193d66c69ec3d34b7dc35d) |
+| Swap out 125 USDA | 125 USDA out, at least 109.125 USDM (discount 3%, the cap) | [`15c8e06510…`](https://preprod.cardanoscan.io/transaction/15c8e06510b1191ce11ad329998cb1a083d681ab5e4cb3d423f35777649f4cdb) |
+| USDA back to $1 | operator update | [`495fa04120…`](https://preprod.cardanoscan.io/transaction/495fa0412071df3653fd1e18552041eae717048b44bec77c07c1d5fbe663e6a8) |
+| Disarm | both sources above the line | [`b706e5a2d8…`](https://preprod.cardanoscan.io/transaction/b706e5a2d85a3232cccdbd246d1fded3f03d9146a14a72e0913609b494377d6f) |
+| Owner withdraws 100 DJED | owner signature; the guard steps aside | [`10d2cf9df7…`](https://preprod.cardanoscan.io/transaction/10d2cf9df73b1e394bf6d77b8f6907171f6f52529f603e1f3d45794e033c9f10) |
 
 The arm delay was 2 minutes and each window 10 minutes. Each new window opened at the previous swap's upper validity bound, and the discount rose from 0.52% to its 3% cap over the 30-minute auction.
 
-Setup: owner and keeper funded by the operator [`89760f51bb…`](https://preprod.cardanoscan.io/transaction/89760f51bb48bc03798602a548292f6eb7978d5d84cd0f8f6b358b8a023b6683) and [`e0afb0c4a4…`](https://preprod.cardanoscan.io/transaction/e0afb0c4a4eaf246cc7c4dc5cea0b71364998e36458618deb650c38a9078fd47), Settings and wallet reference script [`b3851619d3…`](https://preprod.cardanoscan.io/transaction/b3851619d391e6d0b1dd269d95dfe4f8c233a37fd906c22f4b22115083a23fc6), guard reference script [`af7621054c…`](https://preprod.cardanoscan.io/transaction/af7621054c69117f50ee4e272dc1bf5c326fb311024eb15bdb0b2a6ba731e9a6), wallet mint with the guard and the deposit allow-list registered [`49513d3544…`](https://preprod.cardanoscan.io/transaction/49513d35447cda6aebbf9b210dffac8b71a89bd6575c2e64de2f6e7e24316187). The demo coins and feeds were deployed earlier in [`db5589cefa…`](https://preprod.cardanoscan.io/transaction/db5589cefa8432daecc9773ece33a781de6daa7e399f892342a464948f4e9df5).
+Setup: owner funded by the operator [`48fc915bea…`](https://preprod.cardanoscan.io/transaction/48fc915bea921e5ff3a765f5ba140af418c78f7fbcf4dd0601a093c4b231ee7b) (the keeper earlier in [`e0afb0c4a4…`](https://preprod.cardanoscan.io/transaction/e0afb0c4a4eaf246cc7c4dc5cea0b71364998e36458618deb650c38a9078fd47)), Settings and wallet reference script [`a4f1bb0e86…`](https://preprod.cardanoscan.io/transaction/a4f1bb0e86e6294aa1e66458bd59d478fb9f2053ea8146ceb3a911b88c5af23e), wallet mint with the guard (inline) and the deposit allow-list registered [`73d175132c…`](https://preprod.cardanoscan.io/transaction/73d175132c68ae0dad38e5ee39f1a802eaf9fd79fac1371c39e3d28e6cd97330), then the guard reference script [`7cbc5efd1e…`](https://preprod.cardanoscan.io/transaction/7cbc5efd1ede7be3b41a337fb0ef17e4dd427d7536999aa06e2b80235808fa3b). The demo coins and feeds were deployed earlier in [`db5589cefa…`](https://preprod.cardanoscan.io/transaction/db5589cefa8432daecc9773ece33a781de6daa7e399f892342a464948f4e9df5).
 
 ## Repository layout
 

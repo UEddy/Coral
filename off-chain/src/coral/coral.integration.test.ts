@@ -87,7 +87,8 @@ async function refused(p: Promise<unknown>, why: string) {
   );
   const msg = String((err as Error)?.message ?? err);
   if (process.env.CORAL_E2E_VERBOSE) console.log(`refused (${why}):`, msg.slice(0, 300));
-  // The Coral guard is the only withdrawal: its script is the one that refuses.
+  // Coral's scripts run as withdrawals (the guard on spends, the deposit
+  // allow-list on deposits): one of them is the script that refuses.
   expect(msg, why).toMatch(/withdrawal: script evaluation failed/);
   expect(msg, why).not.toMatch(/expected a refusal/);
 }
@@ -184,6 +185,13 @@ async function refused(p: Promise<unknown>, why: string) {
       await mintGuardedWallet(ctx, owner.wallet, spec, [{ unit: unit(USDA), quantity: units(1_000).toString() }]),
     );
     await submit(await depositToWallet(ctx, owner.wallet, spec, [{ unit: unit(DJED), quantity: units(500).toString() }]));
+
+    // Only the watched coins may come in: a stranger's deposit of anything
+    // else (here the haven coin) is refused by the deposit allow-list.
+    await refused(
+      depositToWallet(ctx, keeper.wallet, spec, [{ unit: unit(USDM), quantity: units(1).toString() }]),
+      "deposit a coin Coral does not watch",
+    );
 
     let w = await fetchWallet(ctx, spec);
     expect(w.state.map((s) => s.armedAt)).toEqual([0n, 0n]);

@@ -31,7 +31,11 @@ import {
   guard,
 } from "@meshsdk/core";
 import {
+  type AssetList,
+  assetDepositAllowListScript,
+  invokeWithdrawalScript,
   launchParts,
+  registerWithdrawalScript,
   SETTINGS_TOKEN_NAME,
   settingsScript,
   settingsScriptAddress,
@@ -356,6 +360,11 @@ export function guardedWalletScripts(spec: GuardedWalletSpec) {
   });
   const walletHash = scriptHash(wallet);
   const guardScript = coralGuardScript({ walletHash, walletTokenName: spec.walletTokenName, config: spec.config });
+  const depositor = assetDepositAllowListScript({
+    wallet: { kind: "script", hash: walletHash },
+    walletTokenName: spec.walletTokenName,
+    allowed: depositAllowList(spec.config),
+  });
   return {
     settings,
     settingsPolicy,
@@ -366,7 +375,26 @@ export function guardedWalletScripts(spec: GuardedWalletSpec) {
     walletUnit: walletHash + spec.walletTokenName,
     guard: guardScript,
     guardHash: scriptHash(guardScript),
+    depositor,
+    depositorHash: scriptHash(depositor),
   };
+}
+
+/**
+ * The coins a deposit may bring into the wallet: the coins Coral watches,
+ * grouped by policy (ada always passes). Anything else is refused, so nobody
+ * can fill the wallet with junk tokens that eat its ada buffer, and nothing
+ * sits in the wallet unguarded.
+ */
+export function depositAllowList(config: GuardConfig): AssetList {
+  const byPolicy = new Map<string, Set<string>>();
+  for (const a of config.watched) {
+    if (a.asset.policy === "") continue;
+    const names = byPolicy.get(a.asset.policy) ?? new Set<string>();
+    names.add(a.asset.name);
+    byPolicy.set(a.asset.policy, names);
+  }
+  return [...byPolicy].map(([policy, names]) => [policy, [...names].sort()]);
 }
 
 /** The reference vault: the `mock_stable` address of a key, where nothing can ever be spent. */
@@ -471,9 +499,15 @@ export async function findReferenceScripts(
 
 const WALLET_OUTPUT = "wallet";
 
-/** The wallet datum when Coral is the only spender. */
-export function walletDatum(guardHash: string, state: WatchState[]): WalletDatum {
-  return { spenders: [{ scriptHash: guardHash, data: guardStateToData(state) }], depositors: [] };
+/** The canonical data of a stateless library script (the deposit allow-list). */
+const STATELESS = 0;
+
+/** The wallet datum: Coral is the only spender, the deposit allow-list the only depositor. */
+export function walletDatum(guardHash: string, state: WatchState[], depositorHash: string): WalletDatum {
+  return {
+    spenders: [{ scriptHash: guardHash, data: guardStateToData(state) }],
+    depositors: [{ scriptHash: depositorHash, data: STATELESS }],
+  };
 }
 
 function refSource(ref: OutRef, hash: string) {
@@ -487,7 +521,8 @@ function requireRefs(spec: GuardedWalletSpec) {
 
 /**
  * Step 2 (owner-signed): mint the wallet NFT, register the guard as the
- * wallet's spender with its idle state, and make the first deposit.
+ * wallet's spender with its idle state and the deposit allow-list as its
+ * depositor, and make the first deposit.
  */
 export async function mintGuardedWallet(
   ctx: CoralContext,
@@ -510,6 +545,7 @@ export async function mintGuardedWallet(
       stake: { type: "SCRIPT", value: s.guardHash },
       witness: { plutus: refSource(refs.guard, s.guardHash), redeemer: { data: mConStr0([]) } },
     }),
+    registerWithdrawalScript(s.depositor),
     mint.plutus({
       script: refSource(refs.wallet, s.walletHash),
       redeemer: { data: (tx) => walletMintRedeemer(tx.output(WALLET_OUTPUT)) },
@@ -522,7 +558,7 @@ export async function mintGuardedWallet(
       value,
       datum: {
         type: "inline",
-        data: walletDatumToData(walletDatum(s.guardHash, spec.config.watched.map(() => IDLE))),
+        data: walletDatumToData(walletDatum(s.guardHash, spec.config.watched.map(() => IDLE), s.depositorHash)),
       },
     }),
   ];
@@ -555,7 +591,7 @@ export async function fetchWallet(ctx: CoralContext, spec: GuardedWalletSpec): P
   return { utxo, state, balance };
 }
 
-/** Deposit into the wallet (anyone may; no spender runs). */
+/** Deposit into the wallet (anyone may; no spender runs, the deposit allow-list does). */
 export async function depositToWallet(
   ctx: CoralContext,
   payer: TxWallet,
@@ -568,6 +604,7 @@ export async function depositToWallet(
   const value = addAssets(w.utxo.output.amount, deposit);
   return builder(ctx).build(
     [
+      invokeWithdrawalScript(s.depositor),
       spend.plutus({
         utxo: w.utxo,
         script: refSource(refs.wallet, s.walletHash),
@@ -577,7 +614,7 @@ export async function depositToWallet(
         label: WALLET_OUTPUT,
         address: s.walletAddress,
         value,
-        datum: { type: "inline", data: walletDatumToData(walletDatum(s.guardHash, w.state)) },
+        datum: { type: "inline", data: walletDatumToData(walletDatum(s.guardHash, w.state, s.depositorHash)) },
       }),
     ],
     { payer },
@@ -670,7 +707,7 @@ function spendParams(
     guardScript: refSource(refs.guard, s.guardHash),
     walletUtxo: w.utxo,
     settingsUtxo,
-    walletDatum: walletDatum(s.guardHash, w.state),
+    walletDatum: walletDatum(s.guardHash, w.state, s.depositorHash),
     guardHash: s.guardHash,
     nextState,
     continuation,
@@ -877,7 +914,7 @@ export async function ownerWithdraw(
     guardScript: refSource(refs.guard, s.guardHash),
     walletUtxo: w.utxo,
     settingsUtxo,
-    walletDatum: walletDatum(s.guardHash, w.state),
+    walletDatum: walletDatum(s.guardHash, w.state, s.depositorHash),
     guardHash: s.guardHash,
     nextState: p.resetState ? w.state.map(() => IDLE) : w.state,
     continuation,

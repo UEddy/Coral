@@ -58,7 +58,8 @@ pub type PricedAsset {
 }
 
 /// Validator parameter of `coral_guard`. Fixed for the life of the guard: to
-/// change it, the wallet admin swaps the guard through `UpdatePermissions`.
+/// change it, the owner withdraws, closes the wallet (`Close`) and opens a new
+/// one. The guard refuses to be removed from a live wallet.
 pub type GuardConfig {
   /// May spend freely (the Owner branch).
   owner: Credential,

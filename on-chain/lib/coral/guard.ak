@@ -12,22 +12,46 @@ use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName, Assets}
 use cardano/transaction.{InlineDatum, Input, Output, Transaction}
 use contracts_library/authorization
-use contracts_library/smart_wallet/checks
 use contracts_library/smart_wallet/withdrawal
 use coral/oracle
 use coral/pricing
 use coral/types.{
-  Arm, Disarm, Evacuate, GuardAction, GuardConfig, OwnerAction, PricedAsset,
-  Rational, WatchState,
+  Arm, AssetId, Disarm, Evacuate, GuardAction, GuardConfig, OwnerAction,
+  PriceSource, PricedAsset, Rational, WatchState,
 }
 
 // ---------------------------------------------------------- configuration
 
+fn source_tokens(s: PriceSource) -> List<AssetId> {
+  when s.quote is {
+    Some(q) -> [s.primary.token, q.token]
+    None -> [s.primary.token]
+  }
+}
+
+/// Two sources, sharing no feed: a quorum of one oracle is not a quorum.
+fn sources_independent(sources: List<PriceSource>) -> Bool {
+  when sources is {
+    [a, b] -> {
+      let tb = source_tokens(b)
+      list.all(source_tokens(a), fn(t) { !list.has(tb, t) })
+    }
+    _ -> False
+  }
+}
+
 fn asset_valid(a: PricedAsset) -> Bool {
   and {
     a.scale > 0,
-    list.length(a.sources) == 2,
+    sources_independent(a.sources),
     pricing.is_valid(a.threshold),
+  }
+}
+
+fn distinct(xs: List<AssetId>) -> Bool {
+  when xs is {
+    [] -> True
+    [x, ..rest] -> !list.has(rest, x) && distinct(rest)
   }
 }
 
@@ -38,11 +62,9 @@ pub fn config_valid(c: GuardConfig) -> Bool {
     !list.is_empty(c.havens),
     list.all(c.watched, asset_valid),
     list.all(c.havens, asset_valid),
-    // A coin cannot be its own haven.
-    list.all(
-      c.watched,
-      fn(w) { list.all(c.havens, fn(h) { h.asset != w.asset }) },
-    ),
+    // Each coin appears once: a coin watched twice would get two window
+    // allowances, and a coin cannot be its own haven.
+    distinct(list.map(list.concat(c.watched, c.havens), fn(a) { a.asset })),
     c.arm_delay >= 0,
     c.max_validity > 0,
     c.max_feed_age > 0,
@@ -381,9 +403,10 @@ pub fn validate(
 
 /// Coral may leave a wallet only together with the wallet: when it is
 /// unregistered, the wallet NFT must be burned in the same transaction
-/// (`Close`), or Coral re-registered. Removing Coral from a live wallet would
-/// leave the open-keeper member key passing the wallet's signature floor on
-/// its own.
+/// (`Close`). Removing Coral from a live wallet would leave the open-keeper
+/// member key passing the wallet's signature floor on its own. There is no
+/// re-registration escape: a legacy registration certificate runs no script,
+/// so "unregister and re-register" could still drop Coral from `spenders`.
 pub fn unregister_allowed(
   self: Transaction,
   wallet: Credential,
@@ -391,12 +414,9 @@ pub fn unregister_allowed(
   own_hash: ScriptHash,
 ) -> Bool {
   expect Script(wallet_hash) = wallet
-  or {
-    and {
-      withdrawal.own_withdrawal_removed(self, wallet, wallet_token_name, own_hash),
-      assets.quantity_of(self.mint, wallet_hash, wallet_token_name) == -1,
-    },
-    checks.script_reregistered(own_hash, self),
+  and {
+    withdrawal.own_withdrawal_removed(self, wallet, wallet_token_name, own_hash),
+    assets.quantity_of(self.mint, wallet_hash, wallet_token_name) == -1,
   }
 }
 

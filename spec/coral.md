@@ -46,6 +46,9 @@ datum's `spenders` map on each `Spend`, as a withdraw-0. It also requires:
 - a continuation output that keeps the NFT and the address, holds no more
   value than the input, and has the same spender and depositor keys.
 
+It runs each script in the datum's `depositors` map on each `Deposit` in the
+same way.
+
 Coral is one of those spenders. Its state (a `List<WatchState>`, one entry per
 watched coin) is its `Data` in the wallet datum, so the wallet carries it from
 spend to spend.
@@ -61,20 +64,28 @@ Coral needs exactly these things from the wallet:
   Preallocating means Coral never adds entries later. The datum's size can
   still change a little, because integer fields such as `armed_at` take more
   CBOR bytes as they grow. The deposit at mint carries enough ADA for that.
+- **Deposits**: the wallet's only depositor is the library's
+  `asset_deposit_allow_list`, listing the watched coins. A deposit may bring
+  in ADA and those coins, nothing else. Without it, a stranger could deposit
+  junk tokens until the wallet output's minimum ADA exceeds what it holds,
+  and each later `Arm` would fail on the ledger's minimum-UTxO rule.
 - **Leaving**: the guard's stake credential may be unregistered (which runs
-  `publish` with `UnregisterCredential`) only when the wallet closes (its NFT
-  burns in the same transaction) or when the credential is registered again
-  in that transaction. Without this, an admin `UpdatePermissions` could drop
-  Coral from a live wallet. The open-keeper key would still be a member, so
-  anyone could then spend the wallet with that published key alone.
+  `publish` with `UnregisterCredential`) only when the wallet closes: its NFT
+  burns in the same transaction. Without this, an admin `UpdatePermissions`
+  could drop Coral from a live wallet. The open-keeper key would still be a
+  member, so anyone could then spend the wallet with that published key
+  alone. An earlier version also allowed it when the credential was
+  registered again in the same transaction; a legacy registration certificate
+  (which runs no script) made that a way out, so it was removed. To change
+  the guard's parameters, the owner withdraws, closes the wallet and opens a
+  new one.
 
 ### Composition hazards (stated, not enforced)
 
 - Spenders are AND-composed. Another spender with stricter rules (for example
   a lovelace limit, or a recipient allow-list that leaves out keepers) can
   silently block evacuation. The demo wallet has Coral as its only spender.
-- The guard does not restrict deposits. Depositing more of a watched coin in
-  the middle of a window does not raise that window's allowance, because the
+- Depositing more of a watched coin in the middle of a window does not raise that window's allowance, because the
   allowance is fixed by `window_base`. It does raise the next window's.
 
 ## Parameters (`GuardConfig`, applied to the script)
@@ -125,6 +136,11 @@ must agree: `|pa − pb| ≤ tolerance × min(pa, pb)`. The quorum is
 - A haven is **healthy** when `threshold ≤ low`.
 
 One forged, stale or lagging source can therefore neither arm nor evacuate.
+
+`config_valid` (checked at registration) also requires the two sources of an
+asset to be independent: no feed token, primary or quote, may appear in both.
+A shared ADA/USD quote, for example, would let one feed move both prices. A
+coin may appear only once across `watched` and `havens`.
 
 ## State (`WatchState`, per watched coin)
 
@@ -210,8 +226,8 @@ Never send funds to the open-keeper key's addresses.
 | Feed update | operator | spend and re-create each feed with a new datum |
 | Setup 1 | owner | launch the members Settings (spends seed A); park the wallet script as a reference script |
 | Setup 1b | owner | park the guard script as a reference script (all three scripts together exceed 16 KB) |
-| Mint wallet | owner | spend seed B; mint the wallet NFT; stake-register the guard (runs `publish`); wallet output with the idle state and the first deposit |
-| Deposit | anyone | the library's deposit; no spender runs |
+| Mint wallet | owner | spend seed B; mint the wallet NFT; stake-register the guard (runs `publish`) and the deposit allow-list; wallet output with the idle state and the first deposit |
+| Deposit | anyone | the library's deposit; the deposit allow-list runs as a withdraw-0, no spender runs |
 | Arm / Disarm / Evacuate | keeper + open-keeper key | wallet spend (members check), guard withdraw-0, Settings and feed reference inputs |
 | Owner withdrawal | owner | `OwnerAction` |
 
@@ -233,10 +249,11 @@ only has a `mint` handler, so nothing there can ever be spent.
    `arm_delay + 2 × auction_len`.
 6. The owner can always leave (`OwnerAction`).
 7. Coral cannot be removed from a live wallet; its credential unregisters
-   only when the wallet closes.
+   only when the wallet NFT burns in the same transaction.
+8. A deposit brings in only ADA and the watched coins.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
-(70+ unit tests and property tests), plus five refusals in the devnet
+(70+ unit tests and property tests), plus six refusals in the devnet
 end-to-end test.
 
 ## Threat model
@@ -244,12 +261,14 @@ end-to-end test.
 | Threat | Mitigation | Residual |
 |---|---|---|
 | A forged or compromised feed | two independent sources must agree and both show impairment | both sources compromised at once |
+| Two "sources" share a feed (for example the same ADA/USD quote) | `config_valid` refuses a config whose two sources share any feed token | two feeds run by the same party; the owner picks the sources |
 | A stale feed during a fast move | `max_feed_age`, Charli3 expiry, freshness at the upper bound | the feeds' own update latency |
 | A keeper backdates the arm, or claims a later discount | `armed_at = upper`; discount computed from `lower` | none found |
 | A keeper drains the wallet | rate limit per window; only the impaired coin; payment enforced | a full drain at fair price over several windows during a true depeg is the intended behaviour |
 | A keeper picks validity ranges so two windows fit in one `fill_window` | a new window opens at `upper` and is tested against `lower` | none found |
 | A stale arm, left after a recovery, is used for a later dip at the largest discount | arms expire after `arm_delay + 2 × auction_len`; a fresh arm restarts the delay | an arm can be reused within its lifetime if the coin dips again |
-| The admin removes Coral from a live wallet, leaving the open key as a member | `publish` refuses `UnregisterCredential` unless the wallet NFT burns | the owner can still change the Settings members (see below) |
+| The admin removes Coral from a live wallet, leaving the open key as a member | `publish` refuses `UnregisterCredential` unless the wallet NFT burns, even with a re-registration in the same transaction | the owner can still change the Settings members (see below) |
+| A stranger deposits junk tokens until `Arm` fails the minimum-UTxO rule | the deposit allow-list admits only ADA and the watched coins | a large deposit of a watched coin raises the next window's allowance |
 | A feed is matched by its NFT only | each feed is an NFT minted once by a seed-gated policy, so one token means one UTxO | real Orcfax publishes several fact UTxOs per feed; production needs a policy plus a datum check for the newest |
 | The harbor is matched by payment credential only | the owner's key controls the harbor's payment part | a staking part chosen by the keeper delegates the payout's stake, not its spending |
 | A keeper pays one harbor output for two wallets | harbor datum = this wallet's input reference | none found |

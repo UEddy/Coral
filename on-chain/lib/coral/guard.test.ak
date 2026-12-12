@@ -10,7 +10,7 @@ use cardano/address.{
   Script, VerificationKey, from_script, from_verification_key,
 }
 use cardano/assets.{Assets}
-use cardano/certificate.{UnregisterCredential}
+use cardano/certificate.{RegisterCredential, UnregisterCredential}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
@@ -1571,4 +1571,85 @@ test unregister_rejects_removal_from_a_live_wallet() {
 
 test unregister_rejects_while_still_listed() {
   !may_unregister(unregister_tx([wallet_out(holdings(), [idle, idle])], False))
+}
+
+test unregister_rejects_a_legacy_reregistration() {
+  // A legacy registration certificate runs no script, so "unregister and
+  // re-register" must not count as keeping Coral.
+  let without_coral = Output {
+    address: from_script(wallet_policy),
+    value: assets.merge(holdings(), nft()),
+    datum: InlineDatum(WalletDatum { spenders: [], depositors: [] }),
+    reference_script: None,
+  }
+  let t = unregister_tx([without_coral], False)
+  !may_unregister(
+    Transaction {
+      ..t,
+      certificates: [
+        UnregisterCredential { credential: Script(own_hash), refund: Never },
+        RegisterCredential { credential: Script(own_hash), deposit: Never },
+      ],
+    },
+  )
+}
+
+// ================================================================== Source independence
+
+test config_rejects_sources_sharing_a_feed() {
+  let a = feed("USDA-A", Charli3 { entry: 0 })
+  let w = PricedAsset {
+    ..watched(usda, "USDA", "CER/USDA-USD/3"),
+    sources: [
+      PriceSource { primary: a, quote: None },
+      PriceSource { primary: a, quote: None },
+    ],
+  }
+  !guard.config_valid(GuardConfig { ..config, watched: [w] })
+}
+
+test config_rejects_a_quote_feed_shared_with_the_other_source() {
+  let w = PricedAsset {
+    ..watched(usda, "USDA", "CER/USDA-USD/3"),
+    sources: [
+      PriceSource { primary: feed("USDA-A", Charli3 { entry: 0 }), quote: None },
+      PriceSource {
+        primary: feed("USDA-ADA", Orcfax { feed_id: "CER/USDA-ADA/3" }),
+        quote: Some(feed("USDA-A", Charli3 { entry: 0 })),
+      },
+    ],
+  }
+  !guard.config_valid(GuardConfig { ..config, watched: [w] })
+}
+
+test config_accepts_a_quoted_independent_source() {
+  let w = PricedAsset {
+    ..watched(usda, "USDA", "CER/USDA-USD/3"),
+    sources: [
+      PriceSource { primary: feed("USDA-A", Charli3 { entry: 0 }), quote: None },
+      PriceSource {
+        primary: feed("USDA-ADA", Orcfax { feed_id: "CER/USDA-ADA/3" }),
+        quote: Some(feed("ADA-USD", Orcfax { feed_id: "CER/ADA-USD/3" })),
+      },
+    ],
+  }
+  guard.config_valid(
+    GuardConfig {
+      ..config,
+      watched: [w, watched(djed, "DJED", "CER/DJED-USD/3")],
+    },
+  )
+}
+
+test config_rejects_a_coin_watched_twice() {
+  // Two entries for one coin would give it two window allowances.
+  !guard.config_valid(
+    GuardConfig {
+      ..config,
+      watched: [
+        watched(usda, "USDA", "CER/USDA-USD/3"),
+        watched(usda, "USDA2", "CER/USDA-USD/3"),
+      ],
+    },
+  )
 }

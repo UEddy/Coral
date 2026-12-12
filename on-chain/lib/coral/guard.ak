@@ -8,7 +8,7 @@
 use aiken/collection/list
 use aiken/crypto.{ScriptHash}
 use aiken/interval.{Finite}
-use cardano/address.{Credential, Script}
+use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets.{AssetName, Assets}
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction,
@@ -44,6 +44,9 @@ fn sources_independent(sources: List<PriceSource>) -> Bool {
 
 fn asset_valid(a: PricedAsset) -> Bool {
   and {
+    // A native token: the wallet's own ADA pays its minimum-UTxO, so a swap
+    // or a payout in ADA would compete with it.
+    a.asset.policy != #"",
     a.scale > 0,
     sources_independent(a.sources),
     pricing.is_valid(a.threshold),
@@ -101,6 +104,13 @@ pub fn payees_valid(c: GuardConfig, wallet: Credential) -> Bool {
   c.harbor != wallet && c.fee_to != wallet
 }
 
+fn is_key(c: Credential) -> Bool {
+  when c is {
+    VerificationKey(_) -> True
+    Script(_) -> False
+  }
+}
+
 /// Parameters a guard may be registered with.
 pub fn config_valid(c: GuardConfig) -> Bool {
   and {
@@ -128,6 +138,10 @@ pub fn config_valid(c: GuardConfig) -> Bool {
     // Separate payees: one output must not count as both the harbor payout
     // and the fee.
     c.fee_to != c.harbor,
+    // Both payees are keys. A payout carries the wallet input as its inline
+    // datum; a Plutus script expecting its own datum type could never spend it.
+    is_key(c.harbor),
+    is_key(c.fee_to),
   }
 }
 
@@ -377,11 +391,13 @@ pub fn validate(
         config.tolerance_bps,
         s.armed_at,
       )
+      // The haven's readings are held to one window too: the owner is paid
+      // in it at that price.
       let (hlo, _hhi) = oracle.quorum(
         self,
         h,
         upper,
-        config.max_feed_age,
+        evacuation_feed_age(config),
         config.tolerance_bps,
       )
       let input = wallet_input(self, wallet, wallet_token_name)

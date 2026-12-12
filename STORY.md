@@ -6,7 +6,7 @@ Holding a stablecoin is a bet that one price stays at $1. On most days it does. 
 
 That has happened on Cardano more than once. USDA fell to $0.945 in January 2026. DJED fell to $0.967 in November, and its unminting has frozen before when its reserve ratio dropped. USDA dipped again this month, to $0.962. None of these were collapses, and all of them recovered. They were still days when a holder with real money had to decide, quickly and alone, whether to sell.
 
-Elsewhere the same thing went much further. USDC traded at $0.87 the weekend Silicon Valley Bank failed in March 2023. UST, which held tens of billions of dollars, went to a few cents in May 2022.
+Elsewhere the same thing went much further. USDC fell as low as $0.805 the weekend Silicon Valley Bank failed in March 2023. UST, which held tens of billions of dollars, went to a few cents in May 2022.
 
 ## Selling in a hurry is its own loss
 
@@ -34,6 +34,6 @@ The mark is a branch of staghorn coral with a wave breaking across its crown.
 
 ## Where it stands
 
-Coral runs on preprod today. A full depeg ran on chain on 12 December 2026: arm, a fresh reading, three swaps with the discount rising from 0.55% to 3% (its cap), each paying the protocol fee, disarm and an owner withdrawal, with the operator, the keeper and the owner each on their own key. The transactions are listed in the [README](README.md#a-depeg-run-on-preprod). The demo price feeds are mocks that follow the real oracle layouts, and the code is unaudited.
+Coral runs on preprod today. A full depeg ran on chain on 12 December 2026: arm, a fresh reading, three swaps with the discount rising from 0.51% to 2.59%, each paying the protocol fee, disarm and an owner withdrawal, with the operator, the keeper and the owner each on their own key. The transactions are listed in the [README](README.md#a-depeg-run-on-preprod). The demo price feeds are mocks that follow the real oracle layouts, and the code is unaudited.
 
 The path to mainnet is to read live Charli3 and Orcfax outputs, have the contracts reviewed, and start with treasuries that hold stablecoins and cannot watch a screen all weekend.

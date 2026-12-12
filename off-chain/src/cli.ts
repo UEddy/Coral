@@ -89,8 +89,8 @@ function printAddresses(network: string) {
   }
   const d = demoScripts(dep.demo);
   const rows: [string, string, string][] = [
-    ["`mock_stable`: demo USDA, DJED, USDM (policy)", d.coinPolicy, dep.demo.feedAddress ? vaultAddressFor(dep.demo.operatorKeyHash, dep.demo.networkId) : ""],
-    ["`coral_feed`: demo price feed NFTs (policy)", d.feedPolicy, dep.demo.feedAddress],
+    ["`mock_stable`: demo USDA, DJED, USDM (policy; its address holds the reference scripts)", d.coinPolicy, dep.demo.feedAddress ? vaultAddressFor(dep.demo.operatorKeyHash, dep.demo.networkId) : ""],
+    ["`coral_feed`: demo price feed NFTs (policy; the feeds sit at the operator's address)", d.feedPolicy, dep.demo.feedAddress],
   ];
   if (dep.wallet) {
     const s = guardedWalletScripts(dep.wallet);
@@ -226,7 +226,16 @@ async function main() {
 
     case "wallet-create": {
       const d = needDemo();
-      if (dep.wallet) throw new Error("a guarded wallet already exists in this deployment file");
+      if (dep.wallet?.refs?.guard) throw new Error("a guarded wallet already exists in this deployment file");
+      if (dep.wallet) {
+        // Resume a setup that stopped after the mint: publish the guard reference script.
+        const spec = dep.wallet;
+        const h = await submit(await publishGuardScript(ctx, wallet, spec), "guard script");
+        const refs = await findReferenceScripts(ctx, spec, [spec.refs!.wallet!.txHash, h]);
+        saveDeployment(env.network, { ...dep, wallet: { ...spec, refs } });
+        console.log(`Guarded wallet ${guardedWalletScripts(spec).walletAddress}`);
+        return;
+      }
       const config = demoGuardConfig(d, keyHash);
       const setup = await setupGuardedWallet(ctx, wallet, { config, vaultAddress: vaultAddressFor(d.operatorKeyHash, env.networkId) });
       const h1 = await submit(setup.built, "settings + wallet script");

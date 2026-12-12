@@ -148,7 +148,8 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
                             <span style={{ width: `${Math.min(100, (used / (spec.config.fillBps / 100)) * 100)}%` }} />
                           </div>
                           <div className="note">
-                            {units(s.filled)} swapped out of {units(s.windowBase)} in this window (limit {spec.config.fillBps / 100}%)
+                            {units(s.filled)} swapped out of {units(s.windowBase)} in {armed ? "this" : "the last"} window (limit{" "}
+                            {spec.config.fillBps / 100}%)
                           </div>
                         </>
                       )}

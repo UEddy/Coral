@@ -6,7 +6,7 @@ import { PREPROD_RUN } from "./preprodRun";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
-const RUN_AT = Date.UTC(2026, 11, 12, 11, 27);
+const RUN_AT = Date.UTC(2026, 11, 12, 17, 27);
 const RUN_LABEL = "12 Dec depeg";
 
 export function App() {
@@ -47,8 +47,8 @@ export function App() {
             <section className="hero" aria-labelledby="hero-title">
               <h1 id="hero-title">Your stablecoins step aside when they lose their peg.</h1>
               <p>
-                Coral watches the stablecoins in your Cardano smart wallet. When two price sources both put one below your
-                line, it swaps that coin out in limited amounts for a healthy one, paid to you in the same transaction.
+                Coral watches the stablecoins in your Cardano smart wallet. When two price sources both put one at or below
+                your line, it swaps that coin out in limited amounts for a healthy one, paid to you in the same transaction.
               </p>
               <div className="actions">
                 <a className="button" href="#wallet">
@@ -184,7 +184,10 @@ export function App() {
 
           <section className="block" id="rules" aria-labelledby="rules-title">
             <h2 id="rules-title">What Coral checks before it acts</h2>
-            <p className="lede">The wallet's contract enforces these rules. No keeper, oracle or server can skip them.</p>
+            <p className="lede">
+              The wallet's contract enforces these rules, so no keeper can skip them. They assume the two price sources do not lie
+              together; the threat model covers what happens if they do.
+            </p>
             <ol className="rules">
               <li>
                 <h3>Arm</h3>
@@ -193,8 +196,8 @@ export function App() {
               <li>
                 <h3>Wait</h3>
                 <p>
-                  The arm delay runs out and the oracles publish again. A swap is priced only from readings made after the arm, so
-                  the reading that armed can never sell. The clock starts at the latest time the arm could land.
+                  The arm delay runs out and the oracles publish again. A swap is priced only from readings made after the arm and no more than one window old, so the reading that armed
+                  can never sell. The clock starts at the latest time the arm could land.
                 </p>
               </li>
               <li>

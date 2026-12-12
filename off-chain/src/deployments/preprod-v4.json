@@ -1,4 +1,5 @@
 {
+  "note": "Superseded on 12 Dec 2026 by the wallet in preprod-v5.json. Its guard let the readings that armed a coin also price the swaps, so one oracle update could arm and sell. Kept for the record.",
   "demo": {
     "networkId": 0,
     "operatorKeyHash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b",

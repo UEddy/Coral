@@ -1,5 +1,5 @@
 {
-  "note": "Superseded on 12 Dec 2026. Deployed from a stale local blueprint: its guard (2f0b7ad6) was built from commit 0004c68 and still allowed the re-registration way out. The wallet in preprod.json is deployed from the current code. Kept for the record.",
+  "note": "Superseded on 12 Dec 2026 by the wallet in preprod-v4.json. Deployed from a stale local blueprint: its guard (2f0b7ad6) was built from commit 0004c68 and still allowed the re-registration way out. Kept for the record.",
   "wallet": {
     "networkId": 0,
     "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",

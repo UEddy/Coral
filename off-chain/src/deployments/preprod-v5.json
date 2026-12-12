@@ -1,0 +1,230 @@
+{
+  "note": "Superseded on 12 Dec 2026 by the wallet in preprod.json. Its guard required readings made after the arm and added the protocol fee, but accepted a script harbor or fee recipient, ADA as a watched coin or haven, a haven reading up to max_feed_age old, and read a Charli3 datum without a precision key as whole units. Kept for the record. A keeper process left running from the v5 run armed this wallet once more on 12 Dec at 17:28 UTC (tx 4064e67fcc7822eff68763af77b81e27253cddbeb56629bf45ef664a3f680bff), when the v6 run moved the demo USDA feeds. Nothing left the wallet, and the arm expires on its own.",
+  "demo": {
+    "networkId": 0,
+    "operatorKeyHash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b",
+    "feedAddress": "addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q",
+    "feedSeed": {
+      "txHash": "c63ca8a34a17b6397efdf2bff97220e4883109bad7b0737863654431b78ee482",
+      "outputIndex": 0
+    }
+  },
+  "wallet": {
+    "networkId": 0,
+    "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",
+    "settingsSeed": {
+      "outputIndex": 1,
+      "txHash": "10d2cf9df73b1e394bf6d77b8f6907171f6f52529f603e1f3d45794e033c9f10"
+    },
+    "walletSeed": {
+      "outputIndex": 0,
+      "txHash": "ce344824a1f18af3d6deb1e3d6bef1ac917114b8686b6067ba021ec8b9495d77"
+    },
+    "walletTokenName": "636f72616c",
+    "applyDelay": 86400000,
+    "config": {
+      "owner": {
+        "kind": "key",
+        "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
+      },
+      "harbor": {
+        "kind": "key",
+        "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
+      },
+      "watched": [
+        {
+          "asset": {
+            "policy": "460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973",
+            "name": "7455534441"
+          },
+          "scale": {
+            "$bigint": "1000000"
+          },
+          "sources": [
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "43332d555344412d555344"
+                },
+                "layout": {
+                  "kind": "charli3",
+                  "entry": 0
+                }
+              }
+            },
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d555344412d414441"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/USDA-ADA/3"
+                }
+              },
+              "quote": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d4144412d555344"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/ADA-USD/3"
+                }
+              }
+            }
+          ],
+          "threshold": {
+            "num": {
+              "$bigint": "97"
+            },
+            "den": {
+              "$bigint": "100"
+            }
+          }
+        },
+        {
+          "asset": {
+            "policy": "460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973",
+            "name": "74444a4544"
+          },
+          "scale": {
+            "$bigint": "1000000"
+          },
+          "sources": [
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "43332d444a45442d555344"
+                },
+                "layout": {
+                  "kind": "charli3",
+                  "entry": 0
+                }
+              }
+            },
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d444a45442d414441"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/DJED-ADA/3"
+                }
+              },
+              "quote": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d4144412d555344"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/ADA-USD/3"
+                }
+              }
+            }
+          ],
+          "threshold": {
+            "num": {
+              "$bigint": "97"
+            },
+            "den": {
+              "$bigint": "100"
+            }
+          }
+        }
+      ],
+      "havens": [
+        {
+          "asset": {
+            "policy": "460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973",
+            "name": "745553444d"
+          },
+          "scale": {
+            "$bigint": "1000000"
+          },
+          "sources": [
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "43332d5553444d2d555344"
+                },
+                "layout": {
+                  "kind": "charli3",
+                  "entry": 0
+                }
+              }
+            },
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d5553444d2d414441"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/USDM-ADA/3"
+                }
+              },
+              "quote": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d4144412d555344"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/ADA-USD/3"
+                }
+              }
+            }
+          ],
+          "threshold": {
+            "num": {
+              "$bigint": "99"
+            },
+            "den": {
+              "$bigint": "100"
+            }
+          }
+        }
+      ],
+      "armDelay": 120000,
+      "maxValidity": 600000,
+      "maxFeedAge": 3600000,
+      "toleranceBps": 100,
+      "fillBps": 5000,
+      "fillWindow": 600000,
+      "discountMinBps": 50,
+      "discountMaxBps": 300,
+      "auctionLen": 1800000,
+      "feeBps": 10,
+      "feeTo": {
+        "kind": "key",
+        "hash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b"
+      }
+    },
+    "vaultAddress": "addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5",
+    "harborAddress": "addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq",
+    "refs": {
+      "wallet": {
+        "outputIndex": 1,
+        "txHash": "b587913abdda925495c9f9a6ff7b2943ad385958b9bbab432f0bd1f1bda5bd94"
+      },
+      "guard": {
+        "outputIndex": 0,
+        "txHash": "88fabf7f738b950742464164ed68c6ba5281abd9d4f4007f2d5ce70ac1a63fbc"
+      }
+    },
+    "deployed": {
+      "guardHash": "2680c35706151c1329e1578630e122c16cde9aad6df9d1a0e8898233",
+      "walletHash": "43e8369a1d94cc9fad9688b00b05972397f66728cb848a7c3fb52125",
+      "depositorHash": "1e97002d73dcb9d4f9a632bf336f50011dbeca86c68f43a08d3ea426"
+    }
+  }
+}

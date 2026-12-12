@@ -1205,7 +1205,7 @@ test charli3_skips_shared_data_to_pick_entries() {
       ),
     ],
   )
-  oracle.decode_charli3(d, 1).price == Rational(7, 1)
+  oracle.decode_charli3(d, 1).price == Rational(7, 1_000_000)
 }
 
 test quote_feed_composes_coin_ada_with_ada_usd() {
@@ -1853,4 +1853,63 @@ test prop_fee_never_exceeds_the_keeper_discount(
   let (owed, fee_bps) = x
   let fee = guard.protocol_fee(GuardConfig { ..config, fee_bps }, owed)
   fee >= 0 && fee * 10_000 <= owed * config.discount_min_bps
+}
+
+// ================================================================== Real Charli3 datum
+
+test charli3_decodes_the_live_preprod_ada_usd_feed() {
+  // The Charli3 ADA/USD OracleFeed datum on preprod (tx 6f518a1d…f52#1, at
+  // addr_test1wzn5ee2…u6a). It leaves out the precision key: 6 decimals.
+  expect Some(datum) = cbor.deserialise(
+    #"d8799fd87b9fa3001a000638bc011b0000019b1c5dabb6021b0000019b1c7922f6ffff",
+  )
+  let reading = oracle.decode_charli3(datum, 0)
+  and {
+    reading.price == Rational(407740, 1_000_000),
+    reading.created == 1765707459510,
+    reading.expiry == Some(1765709259510),
+  }
+}
+
+// ================================================================== v6 config rules
+
+test config_rejects_ada_as_a_watched_coin() {
+  let ada = AssetId { policy: #"", name: #"" }
+  !guard.config_valid(
+    GuardConfig { ..config, watched: [watched(ada, "ADA", "CER/ADA-USD/3")] },
+  )
+}
+
+test config_rejects_ada_as_a_haven() {
+  let ada = AssetId { policy: #"", name: #"" }
+  !guard.config_valid(
+    GuardConfig { ..config, havens: [watched(ada, "ADA", "CER/ADA-USD/3")] },
+  )
+}
+
+test config_rejects_a_script_harbor() {
+  // A treasury validator expecting its own datum could never spend a payout.
+  !guard.config_valid(GuardConfig { ..config, harbor: Script(own_hash) })
+}
+
+test config_rejects_a_script_fee_recipient() {
+  !guard.config_valid(GuardConfig { ..config, fee_to: Script(own_hash) })
+}
+
+test evacuate_rejects_a_haven_reading_older_than_one_window() fail {
+  // With a 30-minute window, a USDM reading 31 minutes old at `upper` cannot
+  // price the payout.
+  let c = GuardConfig { ..config, fill_window: 30 * minute }
+  evac_under(
+    c,
+    evac_with_readings(now - 40 * minute, now - minute, now - 30 * minute),
+  )
+}
+
+test evacuate_accepts_a_haven_reading_inside_one_window() {
+  let c = GuardConfig { ..config, fill_window: 30 * minute }
+  evac_under(
+    c,
+    evac_with_readings(now - 40 * minute, now - minute, now - 28 * minute),
+  )
 }

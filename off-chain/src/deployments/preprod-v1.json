@@ -1,5 +1,5 @@
 {
-  "note": "Superseded on 12 Dec 2026 by the wallet in preprod.json (guard with arm expiry, windows at upper, and the unregister check). Kept for the record.",
+  "note": "Superseded on 12 Dec 2026 by the wallet in preprod-v2.json (guard with arm expiry, windows at upper, and the unregister check). Kept for the record.",
   "wallet": {
     "networkId": 0,
     "ownerKeyHash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b",

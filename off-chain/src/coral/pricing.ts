@@ -68,7 +68,8 @@ export function decodeFeed(datum: PlutusJson, layout: FeedLayout): Reading {
   const map = entry?.fields?.[0]?.map;
   if (!map) throw new Error("Charli3 feed: price entry not found");
   const get = (k: number) => map.find((e) => e.k.int !== undefined && Number(e.k.int) === k)?.v;
-  const precision = get(3) ? Number(intOf(get(3))) : 0;
+  // The live preprod ADA/USD feed omits key 3; Charli3 prices carry six decimals.
+  const precision = get(3) ? Number(intOf(get(3))) : 6;
   return {
     price: { num: intOf(get(0)), den: 10n ** BigInt(precision) },
     created: Number(intOf(get(1))),

@@ -24,6 +24,7 @@ import {
   readingsAfterArm,
   swapQuorum,
   swapWindow,
+  havenQuorum,
 } from "./client.js";
 
 export type KeeperDecision =
@@ -85,10 +86,13 @@ export async function decide(p: {
     const sq = swapQuorum(cfg, asset, obs, s, evWin.validUntil);
     if (!sq.fresh || !sq.agree || !sq.impaired) continue;
     for (const [hix, haven] of cfg.havens.entries()) {
-      const hq = assetQuorum(cfg, haven, obs, evWin.validUntil);
+      // The haven is priced from readings no older than one window, too.
+      const hWin = swapWindow(cfg, asset, obs, armWin, haven);
+      if (!hWin) continue;
+      const hq = havenQuorum(cfg, haven, obs, hWin.validUntil);
       if (!hq.fresh || !hq.agree || !hq.healthy) continue;
       const balance = w.balance(asset.asset);
-      let quote = quoteEvacuation(cfg, s, balance, sq, hq, ix, hix, evWin.validFrom, evWin.validUntil);
+      let quote = quoteEvacuation(cfg, s, balance, sq, hq, ix, hix, hWin.validFrom, hWin.validUntil);
       if (quote.take <= 0n) {
         waiting ??= {
           kind: "wait",
@@ -103,7 +107,7 @@ export async function decide(p: {
         // Take only what the keeper can pay for, protocol fee included.
         const want = (quote.take * have) / (quote.owed + quote.fee);
         if (want <= 0n) continue;
-        quote = quoteEvacuation(cfg, s, balance, sq, hq, ix, hix, evWin.validFrom, evWin.validUntil, want);
+        quote = quoteEvacuation(cfg, s, balance, sq, hq, ix, hix, hWin.validFrom, hWin.validUntil, want);
       }
       return { kind: "evacuate", watchIx: ix, havenIx: hix, quote };
     }

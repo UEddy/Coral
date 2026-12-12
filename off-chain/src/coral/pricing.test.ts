@@ -45,6 +45,16 @@ describe("feed datums", () => {
     expect(decodeFeed(d, { kind: "charli3", entry: 0 })).toEqual({ price: r(970_000, 1_000_000), created: 1_000, expiry: 2_000 });
   });
 
+  it("reads the live preprod Charli3 ADA/USD datum, which omits the precision key", () => {
+    // UTxO datum from the Charli3 ADA/USD feed on preprod, December 2025.
+    const d = deserializeDatum("d8799fd87b9fa3001a000638bc011b0000019b1c5dabb6021b0000019b1c7922f6ffff");
+    expect(decodeFeed(d, { kind: "charli3", entry: 0 })).toEqual({
+      price: r(407_740, 1_000_000),
+      created: 1_765_707_459_510,
+      expiry: 1_765_709_259_510,
+    });
+  });
+
   it("round-trips an Orcfax datum and checks its feed id", () => {
     const d = toJson(orcfaxDatum({ feedId: "CER/USDA-ADA/3", num: 2n, denom: 1n, created: 5 }));
     expect(decodeFeed(d, { kind: "orcfax", feedId: "CER/USDA-ADA/3" }).price).toEqual(r(2));

@@ -54,8 +54,10 @@ pub fn decode_orcfax(datum: Data, feed_id: ByteArray) -> Reading {
 // -------------------------------------------------------------- Charli3
 
 /// Decode entry `entry` of a Charli3-standard datum. Price is
-/// `price_map[0] / 10^price_map[3]` (precision defaults to 0); created is
+/// `price_map[0] / 10^price_map[3]`; created is
 /// `price_map[1]` and expiry `price_map[2]` (both required here).
+pub const charli3_default_precision = 6
+
 pub fn decode_charli3(datum: Data, entry: Int) -> Reading {
   let outer = builtin.un_constr_data(datum)
   expect builtin.fst_pair(outer) == 0
@@ -73,9 +75,11 @@ pub fn decode_charli3(datum: Data, entry: Int) -> Reading {
   expect Some(price) = get(0)
   expect Some(created) = get(1)
   expect Some(expiry) = get(2)
+  // Charli3 feeds leave out key 3 at their default of 6 decimals: the live
+  // ADA/USD feed publishes 407740 for $0.40774.
   let precision = when get(3) is {
     Some(p) -> p
-    None -> 0
+    None -> charli3_default_precision
   }
   expect price >= 0 && precision >= 0 && precision <= 18
   Reading {

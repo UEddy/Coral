@@ -1,5 +1,5 @@
 {
-  "note": "Superseded on 12 Dec 2026 by the wallet in preprod.json (no re-registration way out, independent sources, deposit allow-list). Kept for the record.",
+  "note": "Superseded on 12 Dec 2026 by the wallet in preprod-v3.json (no re-registration way out, independent sources, deposit allow-list). Kept for the record.",
   "wallet": {
     "networkId": 0,
     "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",

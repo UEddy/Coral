@@ -40,7 +40,7 @@ test-frontend:
     @echo '{{BOLD + CYAN}}▶ frontend · testing · Vite{{NORMAL}}'
     @just -f frontend/Justfile test
 
-# One command for reviewers: builds the validators and the off-chain library
+# One command to try the app: builds the validators and the off-chain library
 # (so the app's scripts match the deployment), then serves one
 # component (not an aggregate of dev modes). Settings: frontend/.env.example.
 

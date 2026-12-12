@@ -196,7 +196,7 @@ export function demoGuardConfig(d: DemoDeployment, ownerKeyHash: string): GuardC
     watched: [demoPricedAsset(d, "USDA", r(97, 100)), demoPricedAsset(d, "DJED", r(97, 100))],
     havens: [demoPricedAsset(d, "USDM", r(99, 100))],
     armDelay: 120_000,
-    maxValidity: 600_000,
+    maxValidity: 120_000,
     maxFeedAge: 3_600_000,
     toleranceBps: 100,
     fillBps: 5_000,
@@ -455,6 +455,8 @@ export async function setupGuardedWallet(
   const s = guardedWalletScripts(spec);
   for (const [name, c] of [["harbor", p.config.harbor], ["fee recipient", p.config.feeTo]] as const) {
     if (c.kind === "script" && c.hash === s.walletHash) throw new Error(`the ${name} may not be the wallet itself`);
+    // A payout carries the wallet input as its datum; a script expecting its own datum could never spend it.
+    if (c.kind === "script") throw new Error(`the ${name} must be a key address, not a script`);
   }
   if ([...p.config.watched, ...p.config.havens].some((a) => a.asset.policy === "")) {
     // The wallet's own ADA pays its minimum-UTxO; a swap or payout in ADA would compete with it.
@@ -760,7 +762,7 @@ export function readingsAfterArm(asset: PricedAsset, obs: Observation, state: Wa
   return assetReadings(asset, obs).every((rs) => rs.every((r) => r.created > Number(state.armedAt)));
 }
 
-/** The latest upper bound at which a watched coin's readings may still price a swap. */
+/** The latest upper bound at which a coin's readings may still price a swap: one window at most. */
 export function swapFreshUntil(config: GuardConfig, asset: PricedAsset, obs: Observation): number {
   let until = Number.MAX_SAFE_INTEGER;
   for (const rs of assetReadings(asset, obs)) {
@@ -772,15 +774,26 @@ export function swapFreshUntil(config: GuardConfig, asset: PricedAsset, obs: Obs
   return until;
 }
 
-/** A keeper window narrowed so a swap's readings stay inside one fill window. */
+/**
+ * A keeper window narrowed so a swap's readings stay inside one fill window:
+ * the watched coin's, and the haven's when one is given.
+ */
 export function swapWindow(
   config: GuardConfig,
   asset: PricedAsset,
   obs: Observation,
   win: KeeperWindow,
+  haven?: PricedAsset,
 ): KeeperWindow | null {
-  const validUntil = Math.min(win.validUntil, Math.floor(swapFreshUntil(config, asset, obs) / 1000) * 1000);
+  let fresh = swapFreshUntil(config, asset, obs);
+  if (haven) fresh = Math.min(fresh, swapFreshUntil(config, haven, obs));
+  const validUntil = Math.min(win.validUntil, Math.floor(fresh / 1000) * 1000);
   return validUntil > win.validFrom ? { validFrom: win.validFrom, validUntil } : null;
+}
+
+/** The haven's quorum as the guard prices a payout: readings no older than one window. */
+export function havenQuorum(config: GuardConfig, haven: PricedAsset, obs: Observation, upper: number): Quorum {
+  return quorumOf(haven, assetReadings(haven, obs), upper, evacuationFeedAge(config), config.toleranceBps);
 }
 
 /** The latest upper bound at which all readings are still fresh. */
@@ -1010,8 +1023,8 @@ export async function evacuate(
   if (!k.unchecked && !readingsAfterArm(watchedAsset, obs, w.state[watchIx])) {
     throw new Error("the coin's readings are from before the arm: wait for a newer reading");
   }
-  const win = k.unchecked ? armWin : swapWindow(cfg, watchedAsset, obs, armWin);
-  if (!win) throw new Error("the coin's readings are older than one fill window: wait for a newer reading");
+  const win = k.unchecked ? armWin : swapWindow(cfg, watchedAsset, obs, armWin, havenAsset);
+  if (!win) throw new Error("the readings are older than one fill window: wait for newer readings");
   const quote = quoteEvacuation(
     cfg,
     w.state[watchIx],
@@ -1019,7 +1032,7 @@ export async function evacuate(
     k.unchecked
       ? assetQuorum(cfg, watchedAsset, obs, win.validUntil)
       : swapQuorum(cfg, watchedAsset, obs, w.state[watchIx], win.validUntil),
-    assetQuorum(cfg, havenAsset, obs, win.validUntil),
+    k.unchecked ? assetQuorum(cfg, havenAsset, obs, win.validUntil) : havenQuorum(cfg, havenAsset, obs, win.validUntil),
     watchIx,
     havenIx,
     win.validFrom,

@@ -32,3 +32,6 @@ on-chain/plutus.json
 devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
+
+# Devnet deployments (a devnet restarts with a new genesis)
+off-chain/deployments/devnet.json

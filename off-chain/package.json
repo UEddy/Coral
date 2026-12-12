@@ -1,7 +1,7 @@
 {
   "name": "coral-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for coral — importable as a library",
+  "description": "Coral off-chain: transactions, keeper and CLI for depeg protection on a contracts-library smart wallet",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

@@ -18,6 +18,8 @@ import {
   mConStr0,
   mint,
   type NetworkInput,
+  pubKeyAddress,
+  serializeAddressObj,
   output,
   type PartEntry,
   type PlutusScript,
@@ -118,8 +120,12 @@ export const openKeeperSigner = () => keySigner(OPEN_KEEPER.signingKey);
 export type DemoDeployment = {
   networkId: 0 | 1;
   operatorKeyHash: string;
-  /** Where the feed UTxOs live (the operator's address). */
-  operatorAddress: string;
+  /**
+   * Where the feed UTxOs live: the operator key's enterprise address. It is
+   * apart from the operator's wallet address, so ordinary payments never
+   * sweep a feed NFT into change.
+   */
+  feedAddress: string;
   /** The UTxO the feed policy is parameterised by. */
   feedSeed: OutRef;
 };
@@ -213,7 +219,7 @@ export async function deployDemo(
   const deployment: DemoDeployment = {
     networkId: ctx.networkId,
     operatorKeyHash,
-    operatorAddress,
+    feedAddress: serializeAddressObj(pubKeyAddress(operatorKeyHash), ctx.networkId),
     feedSeed: { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex },
   };
   const s = demoScripts(deployment);
@@ -224,7 +230,7 @@ export async function deployDemo(
       policyId: s.feedPolicy,
       seed,
       feeds: DEMO_FEEDS.map((name) => ({ tokenName: stringToHex(name), datum: demoFeedDatum(name, p.market, p.now) })),
-      operatorAddress,
+      feedAddress: deployment.feedAddress,
     }),
     guard.pubKey({ keyHash: operatorKeyHash }),
     mint.plutus({ script: s.coins, redeemer: { data: mConStr0([]) }, assets: coinAssets }),
@@ -239,14 +245,14 @@ export async function deployDemo(
   return { deployment, built: await builder(ctx).build(parts, { payer: operator }) };
 }
 
-/** The feed UTxOs, by feed name, at the operator's address. */
+/** The feed UTxOs, by feed name, at the feed address. */
 export async function fetchDemoFeeds(ctx: CoralContext, d: DemoDeployment): Promise<Record<DemoFeed, UTxO>> {
-  const utxos = await ctx.provider.fetchAddressUTxOs(d.operatorAddress);
+  const utxos = await ctx.provider.fetchAddressUTxOs(d.feedAddress);
   const out = {} as Record<DemoFeed, UTxO>;
   for (const name of DEMO_FEEDS) {
     const unit = unitOf(demoFeed(d, name).token);
     const u = utxos.find((x) => x.output.amount.some((a) => a.unit === unit));
-    if (!u) throw new Error(`feed ${name} not found at the operator's address`);
+    if (!u) throw new Error(`feed ${name} not found at the feed address`);
     out[name] = u;
   }
   return out;
@@ -300,6 +306,8 @@ export type GuardedWalletSpec = {
   config: GuardConfig;
   /** Where the wallet and guard reference scripts are parked. */
   vaultAddress: string;
+  /** An address whose payment credential is the guard's harbor: where keepers pay. */
+  harborAddress: string;
   /** Filled in once the setup transaction is on chain. */
   refs?: { wallet: OutRef; guard: OutRef };
 };
@@ -351,16 +359,23 @@ export const vaultAddressFor = (operatorKeyHash: string, networkId: 0 | 1) =>
 export async function setupGuardedWallet(
   ctx: CoralContext,
   owner: CoralWallet,
-  p: { config: GuardConfig; vaultAddress: string; applyDelay?: number },
+  p: { config: GuardConfig; vaultAddress: string; applyDelay?: number; harborAddress?: string },
 ): Promise<{ spec: GuardedWalletSpec; built: BuiltTx }> {
-  const ownerKeyHash = deserializeAddress(await owner.getChangeAddress()).pubKeyHash;
-  const utxos = (await walletUtxos(ctx, owner)).filter((u) => u.output.amount.length === 1);
-  utxos.sort((a, b) => Number(BigInt(a.output.amount[0].quantity) - BigInt(b.output.amount[0].quantity)));
-  // The smallest pure-ADA UTxO of at least 5 ADA seeds the wallet; another seeds the settings.
-  const walletSeed = utxos.find((u) => BigInt(u.output.amount[0].quantity) >= 5_000_000n);
+  const ownerAddress = await owner.getChangeAddress();
+  const ownerKeyHash = deserializeAddress(ownerAddress).pubKeyHash;
+  const harborAddress = p.harborAddress ?? ownerAddress;
+  const harbor = deserializeAddress(harborAddress);
+  if ((harbor.pubKeyHash || harbor.scriptHash) !== p.config.harbor.hash) {
+    throw new Error("the harbor address does not pay to the guard's harbor credential");
+  }
+  const lovelaceOf = (u: UTxO) => BigInt(u.output.amount.find((x) => x.unit === "lovelace")?.quantity ?? "0");
+  // Seeds are spent (settings now, wallet in step 2), so any UTxO will do;
+  // the wallet seed is the smallest of at least 2 ADA, kept out of steps 1/1b.
+  const utxos = (await walletUtxos(ctx, owner)).sort((x, y) => Number(lovelaceOf(x) - lovelaceOf(y)));
+  const walletSeed = utxos.find((u) => lovelaceOf(u) >= 2_000_000n);
   const settingsSeed = utxos.find((u) => u !== walletSeed);
   if (!walletSeed || !settingsSeed) {
-    throw new Error("the owner needs two ADA-only UTxOs (one of at least 5 ADA): send yourself some ADA first");
+    throw new Error("the owner needs at least two UTxOs (one of at least 2 ADA): send yourself some ADA first");
   }
   const spec: GuardedWalletSpec = {
     networkId: ctx.networkId,
@@ -371,6 +386,7 @@ export async function setupGuardedWallet(
     applyDelay: p.applyDelay ?? 86_400_000,
     config: p.config,
     vaultAddress: p.vaultAddress,
+    harborAddress,
   };
   const s = guardedWalletScripts(spec);
   const parts: PartEntry[] = [

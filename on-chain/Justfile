@@ -1,12 +1,10 @@
 # On-chain component (Aiken + contracts-library, beta)
 # Part of coral
 #
-# The Settings validator the gift card reads is not built here: it ships
-# precompiled in @contracts-library/meshjs. Deploy and update it from the
-# off-chain component (from the project root):
-#   just -f off-chain/Justfile settings-init
-#   just -f off-chain/Justfile pause
-#   just -f off-chain/Justfile unpause
+# Validators: coral_guard (the withdraw-0 spender), coral_feed (demo feed
+# NFTs) and mock_stable (demo test coins). The smart wallet and Settings
+# validators Coral composes with are not built here: they ship precompiled in
+# @contracts-library/meshjs, matching contracts-library-aiken in aiken.toml.
 
 build:
     @aiken build

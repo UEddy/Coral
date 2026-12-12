@@ -30,14 +30,14 @@ export type ScriptSource = PlutusScriptInput;
 
 /**
  * Create feeds: mint every feed NFT in one transaction (spending the seed) and
- * lock each in its own UTxO, with its first datum, at the operator's address.
+ * lock each in its own UTxO, with its first datum, at the feed address.
  */
 export function feedsCreateParts(p: {
   script: PlutusScript;
   policyId: string;
   seed: UTxO;
   feeds: { tokenName: string; datum: Data }[];
-  operatorAddress: string;
+  feedAddress: string;
 }): PartEntry[] {
   return [
     spend.pubKey({ utxo: p.seed }),
@@ -48,7 +48,7 @@ export function feedsCreateParts(p: {
     }),
     p.feeds.map((f) =>
       output({
-        address: p.operatorAddress,
+        address: p.feedAddress,
         value: { lovelace: 2_000_000n, [p.policyId + f.tokenName]: 1n },
         datum: { type: "inline", data: f.datum },
       }),

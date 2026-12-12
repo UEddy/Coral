@@ -1,11 +1,12 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
-//
-//   import { GiftCardContract, ProtocolSettings } from "coral-off-chain";
-//
-// Node-only helpers (reading the blueprint from disk, building a wallet from
-// environment variables, persisting the Settings deployment) live behind the
-// "coral-off-chain/node" subpath so they never reach a browser
-// bundle.
-export * from "./contract.js";
-export * from "./settings.js";
+// Library entry point (browser-safe): Coral's data types, pricing, scripts,
+// transaction parts, client and keeper, and the chain helpers. Node-only
+// helpers (environment, mnemonic wallet, deployment file) are behind the
+// "coral-off-chain/node" subpath.
+export * from "./blueprint.js";
+export * from "./chain.js";
+export * from "./coral/data.js";
+export * from "./coral/pricing.js";
+export * from "./coral/scripts.js";
+export * from "./coral/parts.js";
+export * from "./coral/client.js";
+export * from "./coral/keeper.js";

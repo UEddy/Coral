@@ -4,9 +4,8 @@ import { config as loadDotenv } from "dotenv";
 import { type BuiltTx, deserializeAddress, deserializeDatum, MeshWallet, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { hasBundledBlueprint } from "../contract.js";
-import { resolveNetwork, waitForTx, waitUntil } from "../node.js";
-import { chainTime } from "../settings.js";
+import { hasBundledBlueprint } from "../blueprint.js";
+import { chainTime, resolveNetwork, waitForTx, waitUntil } from "../chain.js";
 import {
   arm,
   CALM_MARKET,
@@ -51,6 +50,16 @@ for (const path of ["../.env", ".env.local", ".env"]) {
 const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
 const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
 const canRun = indexerUrl !== "" && hasBundledBlueprint();
+
+// Under CARDANO_INIT_REQUIRE_DEVNET (the end-to-end smoke test), a live devnet
+// without a blueprint is a failure, not a skip.
+if ((process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "" && indexerUrl !== "" && !hasBundledBlueprint()) {
+  describe("Coral on a Yaci devnet", () => {
+    it("needs the on-chain blueprint", () => {
+      throw new Error("Devnet is live but no bundled blueprint: build the on-chain component first.");
+    });
+  });
+}
 
 const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
@@ -102,10 +111,7 @@ async function refused(p: Promise<unknown>, why: string) {
     const owner = await newWallet(["10", "20", "5000"]);
     const keeper = await newWallet(["10", "5000"]);
 
-    const network = await resolveNetwork(
-      { network: "preview", networkId: 0, provider: { kind: "yaci", url: indexerUrl, adminUrl }, mnemonic: operator.words },
-      provider,
-    );
+    const network = await resolveNetwork({ kind: "yaci", url: indexerUrl, adminUrl }, provider);
     const ctx: CoralContext = { provider, network, networkId: 0 };
 
     const submit = async (built: BuiltTx, signers: Parameters<BuiltTx["sign"]>[0] = undefined) => {

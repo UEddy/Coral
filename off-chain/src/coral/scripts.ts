@@ -10,7 +10,7 @@ import {
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "../blueprint.generated.js";
-import { findValidator } from "../contract.js";
+import { findValidator } from "../blueprint.js";
 import { credentialToData, type GuardConfig, guardConfigToData } from "./data.js";
 
 const VERSION = "V3" as const;

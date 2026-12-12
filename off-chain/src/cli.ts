@@ -1,249 +1,257 @@
-import { getBundledValidators, hasBundledBlueprint } from "./contract.js";
-import {
-  createGiftCardContractFromEnv,
-  createWalletFromEnv,
-  DEPLOYMENT_FILE,
-  type GiftCardEnv,
-  loadDeployment,
-  loadEnv,
-  resolveNetwork,
-  saveDeployment,
-  topupOnDevnet,
-  waitForTx,
-  waitUntil,
-} from "./node.js";
-import { launchSettings } from "./settings.js";
-
-// Runnable entry point for `just dev` / `npm start` and the Settings and gift
-// card commands. It submits real transactions when the blueprint is bundled and
-// the required environment variables are present, and degrades to guidance
-// otherwise. The blueprint is bundled from ../blueprint/plutus.json before this
-// runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
+// Coral command line. Network and keys come from the environment (see
+// .env.example and src/node.ts); what was deployed is kept in
+// deployments/<network>.json.
 //
-//   npm start                                 # status: blueprint + env + settings
-//   npx tsx src/cli.ts settings-init [delayMs] # launch the Settings instance
-//   npx tsx src/cli.ts pause | unpause         # propose + apply the pause flag
-//   npx tsx src/cli.ts create <name> <lovelace>
-//   npx tsx src/cli.ts redeem <createTxHash>
+//   status                         wallet, deployment, prices and guard state
+//   demo-deploy                    mint the test coins and create the demo feeds (operator)
+//   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds (operator)
+//   fund <address> <usda> <djed> <usdm> send demo coins (operator)
+//   wallet-create <usda> <djed>    create a guarded wallet and deposit (owner)
+//   keeper [--loop]                run the keeper once, or every 20 s
+//   withdraw <USDA|DJED|USDM> <amount>  owner withdrawal
 
-async function printStatus(): Promise<void> {
-  if (!hasBundledBlueprint()) {
-    console.log("No blueprint bundled.");
-    console.log(
-      "Build the on-chain component first:  just -f ../on-chain/Justfile build",
-    );
-    return;
-  }
+import type { BuiltTx } from "@meshsdk/core";
+import { deserializeAddress } from "@meshsdk/core";
 
-  const { giftCard, redeem } = getBundledValidators();
-  console.log("Bundled on-chain blueprint:");
-  console.log(`  gift_card (mint):  ${giftCard.length} hex chars`);
-  console.log(`  redeem    (spend): ${redeem.length} hex chars`);
-  console.log("");
+import { hasBundledBlueprint } from "./blueprint.js";
+import { chainTime, waitForTx } from "./chain.js";
+import {
+  CALM_MARKET,
+  DEMO_COINS,
+  DEMO_SCALE,
+  type DemoCoin,
+  demoCoin,
+  demoPricedAsset,
+  deployDemo,
+  fetchDemoFeeds,
+  fetchWallet,
+  findReferenceScripts,
+  guardedWalletScripts,
+  type Market,
+  mintGuardedWallet,
+  openKeeperSigner,
+  ownerWithdraw,
+  publishGuardScript,
+  r,
+  sendCoins,
+  setupGuardedWallet,
+  updateDemoFeeds,
+  vaultAddressFor,
+  assetQuorum,
+  observe,
+  keeperWindow,
+} from "./coral/client.js";
+import type { GuardConfig, Rational } from "./coral/data.js";
+import { act, decide } from "./coral/keeper.js";
+import { toNumber } from "./coral/pricing.js";
+import { connect, loadDeployment, loadEnv, saveDeployment, topupOnDevnet } from "./node.js";
 
-  const env = loadEnv();
-  if (!env.ok) {
-    console.log("To submit transactions, set the following (see .env.example):");
-    for (const key of env.missing) console.log(`  - ${key}`);
-    return;
-  }
+const [, , command = "status", ...args] = process.argv;
 
-  const deployment = loadDeployment();
-  if (deployment === null) {
-    console.log("Environment ready. No Settings instance yet; launch one with:");
-    console.log("  npx tsx src/cli.ts settings-init");
-    return;
-  }
-  const { settings } = await createGiftCardContractFromEnv({ env: env.env, deployment });
-  try {
-    const state = await settings.read();
-    console.log(`Settings: pause_protocol = ${state.paused}`);
-    if (state.pending) {
-      const at = new Date(state.pending.applyAfter).toISOString();
-      console.log(`  pending: pause_protocol = ${state.pending.paused} (apply after ${at})`);
-    }
-  } catch (err) {
-    console.log(err instanceof Error ? err.message : String(err));
-  }
+/** "0.985" → 985/1000 */
+function price(s: string | undefined): Rational {
+  if (!s || !/^\d+(\.\d+)?$/.test(s)) throw new Error(`not a price: ${s}`);
+  const [i, f = ""] = s.split(".");
+  return r(BigInt(i + f), 10n ** BigInt(f.length));
 }
 
-function requireEnv(): GiftCardEnv {
-  if (!hasBundledBlueprint()) {
-    throw new Error(
-      "No blueprint bundled. Build on-chain first: " +
-        "just -f ../on-chain/Justfile build",
-    );
-  }
-  const env = loadEnv();
-  if (!env.ok) {
-    throw new Error(
-      `Missing required configuration: ${env.missing.join(", ")}. ` +
-        "See .env.example.",
-    );
-  }
-  return env.env;
+/** "1000.5" → base units (6 decimals) */
+function amount(s: string | undefined): bigint {
+  const p = price(s);
+  return (p.num * DEMO_SCALE) / p.den;
 }
 
-async function connect() {
-  const env = requireEnv();
-  const deployment = loadDeployment();
-  if (deployment === null) {
-    throw new Error(
-      `No Settings instance (${DEPLOYMENT_FILE} missing). Launch one first: ` +
-        "npx tsx src/cli.ts settings-init",
-    );
-  }
-  return createGiftCardContractFromEnv({ env, deployment });
+const fmt = (q: bigint) => (Number(q) / Number(DEMO_SCALE)).toLocaleString("en-US", { maximumFractionDigits: 6 });
+
+/** The guard configuration the CLI deploys (the demo profile; see spec/coral.md). */
+export function demoConfig(d: ReturnType<typeof loadDeployment>["demo"] & object, ownerKeyHash: string): GuardConfig {
+  return {
+    owner: { kind: "key", hash: ownerKeyHash },
+    harbor: { kind: "key", hash: ownerKeyHash },
+    watched: [demoPricedAsset(d, "USDA", r(97, 100)), demoPricedAsset(d, "DJED", r(97, 100))],
+    havens: [demoPricedAsset(d, "USDM", r(99, 100))],
+    armDelay: 120_000,
+    maxValidity: 600_000,
+    maxFeedAge: 3_600_000,
+    toleranceBps: 100,
+    fillBps: 5_000,
+    fillWindow: 600_000,
+    discountMinBps: 50,
+    discountMaxBps: 300,
+    auctionLen: 1_800_000,
+  };
 }
 
-async function settingsInit(applyDelay: number): Promise<void> {
-  const env = requireEnv();
-  const { wallet, provider } = await createWalletFromEnv(env);
-
-  // On a local devnet, top the wallet up from the faucet so a fresh wallet has
-  // funds + collateral. Amount is in ADA. No-op (and not needed) on Blockfrost.
+async function main() {
+  console.log(`Coral · blueprint ${hasBundledBlueprint() ? "bundled" : "MISSING (run `just build`)"}`);
+  const loaded = loadEnv();
+  if (!loaded.ok) {
+    console.log(`Missing configuration: ${loaded.missing.join(", ")}. See off-chain/.env.example.`);
+    process.exitCode = command === "status" ? 0 : 1;
+    return;
+  }
+  const { env } = loaded;
+  const { ctx, wallet, provider } = await connect(env);
   const address = await wallet.getChangeAddress();
-  if (await topupOnDevnet(provider, address, "10000")) {
-    console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
-  }
+  const keyHash = deserializeAddress(address).pubKeyHash;
+  const dep = loadDeployment(env.network);
+  console.log(`Network ${env.network} via ${env.provider.kind} · wallet ${address}`);
 
-  const { built, deployment } = await launchSettings({
-    provider,
-    wallet,
-    network: await resolveNetwork(env, provider),
-    applyDelay,
-  });
-  await built.sign();
-  await built.submit();
-  const { txHash } = built;
-  await waitForTx(provider, txHash, address);
-  saveDeployment(deployment);
-
-  console.log("Settings launched with pause_protocol = false.");
-  console.log(`  tx: ${txHash}`);
-  console.log(`  saved to ${DEPLOYMENT_FILE}; gift cards are bound to it.`);
-}
-
-async function setPaused(paused: boolean): Promise<void> {
-  const { settings, provider, wallet } = await connect();
-  const address = await wallet.getChangeAddress();
-
-  // The settings validator rejects a proposal that doesn't change the value.
-  const state = await settings.read();
-  if (state.paused === paused && state.pending === null) {
-    console.log(`Already pause_protocol = ${paused}; nothing to do.`);
-    return;
-  }
-
-  let applyAfter: number;
-  if (state.pending?.paused === paused) {
-    applyAfter = state.pending.applyAfter;
-    console.log(`pause_protocol = ${paused} is already proposed; applying it.`);
-  } else {
-    const proposal = await settings.proposePaused(paused);
-    await proposal.built.sign();
-    await proposal.built.submit();
-    const proposeTx = proposal.built.txHash;
-    console.log(`Proposed pause_protocol = ${paused}.`);
-    console.log(`  tx: ${proposeTx}`);
-    await waitForTx(provider, proposeTx, address);
-    applyAfter = proposal.applyAfter;
-  }
-
-  console.log(`Waiting until ${new Date(applyAfter).toISOString()} to apply it…`);
-  await waitUntil(provider, applyAfter);
-
-  const apply = await settings.apply();
-  await apply.sign();
-  await apply.submit();
-  const applyTx = apply.txHash;
-  await waitForTx(provider, applyTx, address);
-  console.log(`Applied: pause_protocol = ${paused}.`);
-  console.log(`  tx: ${applyTx}`);
-}
-
-async function create(tokenName: string, lovelace: string): Promise<void> {
-  const { contract, wallet, provider } = await connect();
-
-  const address = await wallet.getChangeAddress();
-  const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
-
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
-  await built.sign(); // the wallet signs
-  await built.submit();
-  const { txHash } = built;
-  await waitForTx(provider, txHash, address);
-
-  console.log(`Gift card "${tokenName}" created.`);
-  console.log(`  tx: ${txHash}`);
-  console.log("Redeem it with:");
-  console.log(`  npx tsx src/cli.ts redeem ${txHash}`);
-}
-
-async function redeem(createTxHash: string): Promise<void> {
-  const { contract, provider, wallet } = await connect();
-
-  const giftCardUtxo = await contract.getGiftCardUtxo(createTxHash);
-  if (giftCardUtxo === undefined) {
-    throw new Error(
-      `No gift-card UTxO (output with an inline datum) found in tx ${createTxHash}.`,
-    );
-  }
-
-  const built = await contract.redeemGiftCard(giftCardUtxo);
-  await built.sign();
-  await built.submit();
-  const { txHash } = built;
-  await waitForTx(provider, txHash, await wallet.getChangeAddress());
-
-  console.log("Gift card redeemed; assets released to your wallet.");
-  console.log(`  tx: ${txHash}`);
-}
-
-async function main(): Promise<void> {
-  const [command, ...args] = process.argv.slice(2);
+  const submit = async (built: BuiltTx, label: string, extraSigners = false) => {
+    await built.sign(extraSigners ? { signers: [wallet, openKeeperSigner()] } : undefined);
+    await built.submit();
+    console.log(`${label}: ${built.txHash} (waiting for confirmation)`);
+    await waitForTx(provider, built.txHash);
+    return built.txHash;
+  };
+  const needDemo = () => {
+    if (!dep.demo) throw new Error("no demo deployment on this network: run `demo-deploy` first");
+    return dep.demo;
+  };
+  const needWallet = () => {
+    if (!dep.wallet) throw new Error("no guarded wallet on this network: run `wallet-create` first");
+    return dep.wallet;
+  };
 
   switch (command) {
-    case undefined:
-    case "status":
-      await printStatus();
-      break;
-    case "settings-init": {
-      const delay = Number(args[0] ?? "0");
-      if (!Number.isSafeInteger(delay) || delay < 0) {
-        throw new Error("usage: settings-init [applyDelayMs]");
+    case "status": {
+      const utxos = await provider.fetchAddressUTxOs(address);
+      const lovelace = utxos.reduce((n, u) => n + BigInt(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? 0), 0n);
+      console.log(`Key hash ${keyHash} · ${fmt(lovelace)} ADA in ${utxos.length} UTxOs`);
+      if (dep.demo) {
+        const feeds = Object.values(await fetchDemoFeeds(ctx, dep.demo));
+        const cfg = dep.wallet?.config ?? demoConfig(dep.demo, keyHash);
+        const obs = observe(cfg, feeds);
+        const now = await chainTime(provider);
+        for (const a of [...cfg.watched, ...cfg.havens]) {
+          const q = assetQuorum(cfg, a, obs, now);
+          const name = DEMO_COINS.find((c) => demoCoin(dep.demo!, c).name === a.asset.name);
+          console.log(
+            `  ${name}: $${toNumber(q.low).toFixed(4)}–$${toNumber(q.high).toFixed(4)} · line $${toNumber(a.threshold)} · ` +
+              `${q.fresh ? "fresh" : "STALE"} · ${q.agree ? "sources agree" : "SOURCES DISAGREE"}`,
+          );
+        }
+        try {
+          keeperWindow(cfg, obs, now);
+        } catch (e) {
+          console.log(`  ${(e as Error).message}`);
+        }
       }
-      await settingsInit(delay);
-      break;
+      if (dep.wallet) {
+        const s = guardedWalletScripts(dep.wallet);
+        const w = await fetchWallet(ctx, dep.wallet);
+        console.log(`Guarded wallet ${s.walletAddress}\n  guard ${s.guardHash}`);
+        dep.wallet.config.watched.forEach((a, i) => {
+          const st = w.state[i];
+          console.log(
+            `  watch #${i}: balance ${fmt(w.balance(a.asset))} · ${st.armedAt > 0n ? `ARMED at ${new Date(Number(st.armedAt)).toISOString()}` : "idle"}` +
+              (st.filled > 0n ? ` · evacuated ${fmt(st.filled)} of ${fmt(st.windowBase)} this window` : ""),
+          );
+        });
+        dep.wallet.config.havens.forEach((a) => console.log(`  haven: balance ${fmt(w.balance(a.asset))}`));
+      }
+      return;
     }
-    case "pause":
-      await setPaused(true);
-      break;
-    case "unpause":
-      await setPaused(false);
-      break;
-    case "create":
-      if (args.length < 2) {
-        throw new Error("usage: create <tokenName> <lovelace>");
-      }
-      await create(args[0]!, args[1]!);
-      break;
-    case "redeem":
-      if (args.length < 1) {
-        throw new Error("usage: redeem <createTxHash>");
-      }
-      await redeem(args[0]!);
-      break;
-    default:
-      throw new Error(
-        `Unknown command "${command}". ` +
-          "Use: status | settings-init | pause | unpause | create | redeem",
+
+    case "demo-deploy": {
+      if (dep.demo) throw new Error(`already deployed on ${env.network} (deployments/${env.network}.json)`);
+      if (await topupOnDevnet(provider, address, "10000")) await new Promise((res) => setTimeout(res, 3000));
+      const { deployment, built } = await deployDemo(ctx, wallet, {
+        market: CALM_MARKET,
+        now: await chainTime(provider),
+        supply: 1_000_000_000n * DEMO_SCALE,
+      });
+      await submit(built, "demo-deploy");
+      saveDeployment(env.network, { ...dep, demo: deployment });
+      console.log(`Saved deployments/${env.network}.json`);
+      return;
+    }
+
+    case "market": {
+      const d = needDemo();
+      const market: Market = {
+        USDA: price(args[0]),
+        DJED: price(args[1]),
+        USDM: price(args[2]),
+        ADA: args[3] ? price(args[3]) : CALM_MARKET.ADA,
+      };
+      await submit(await updateDemoFeeds(ctx, wallet, d, { market, now: await chainTime(provider) }), "market");
+      return;
+    }
+
+    case "fund": {
+      const d = needDemo();
+      const [to, ...qs] = args;
+      if (!to) throw new Error("usage: fund <address> <usda> <djed> <usdm>");
+      const value = [
+        { unit: "lovelace", quantity: "10000000" },
+        ...DEMO_COINS.map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(qs[i] ?? "0").toString() })),
+      ].filter((a) => a.quantity !== "0");
+      await submit(await sendCoins(ctx, wallet, to, value), "fund");
+      return;
+    }
+
+    case "wallet-create": {
+      const d = needDemo();
+      if (dep.wallet) throw new Error("a guarded wallet already exists in this deployment file");
+      const config = demoConfig(d, keyHash);
+      const setup = await setupGuardedWallet(ctx, wallet, { config, vaultAddress: vaultAddressFor(d.operatorKeyHash, env.networkId) });
+      const h1 = await submit(setup.built, "settings + wallet script");
+      const h2 = await submit(await publishGuardScript(ctx, wallet, setup.spec), "guard script");
+      const spec = { ...setup.spec, refs: await findReferenceScripts(ctx, setup.spec, [h1, h2]) };
+      saveDeployment(env.network, { ...dep, wallet: spec });
+      const deposit = (["USDA", "DJED"] as DemoCoin[])
+        .map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(args[i] ?? "0").toString() }))
+        .filter((a) => a.quantity !== "0");
+      await submit(await mintGuardedWallet(ctx, wallet, spec, deposit), "mint wallet + register guard");
+      console.log(`Guarded wallet ${guardedWalletScripts(spec).walletAddress}`);
+      return;
+    }
+
+    case "keeper": {
+      const spec = needWallet();
+      const d = needDemo();
+      const loop = args.includes("--loop");
+      do {
+        const feedUtxos = Object.values(await fetchDemoFeeds(ctx, d));
+        const now = await chainTime(provider);
+        const mine = await provider.fetchAddressUTxOs(address);
+        const havenBalance = (unit: string) =>
+          mine.reduce((n, u) => n + BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? 0), 0n);
+        const decision = await decide({ ctx, spec, feedUtxos, now, havenBalance });
+        console.log(`[${new Date(now).toISOString()}] ${JSON.stringify(decision, (_k, v) => (typeof v === "bigint" ? v.toString() : v))}`);
+        const built = await act({ ctx, keeper: wallet, spec, feedUtxos, now }, decision);
+        if (built) await submit(built, decision.kind, true);
+        if (loop) await new Promise((res) => setTimeout(res, 20_000));
+      } while (loop);
+      return;
+    }
+
+    case "withdraw": {
+      const spec = needWallet();
+      const d = needDemo();
+      const coin = args[0] as DemoCoin;
+      if (!DEMO_COINS.includes(coin)) throw new Error("usage: withdraw <USDA|DJED|USDM> <amount>");
+      const a = demoCoin(d, coin);
+      const t = await chainTime(provider);
+      await submit(
+        await ownerWithdraw(ctx, wallet, spec, {
+          payoutAddress: address,
+          payout: [{ unit: a.policy + a.name, quantity: amount(args[1]).toString() }],
+          validFrom: t,
+          validUntil: t + 300_000,
+        }),
+        "withdraw",
       );
+      return;
+    }
+
+    default:
+      throw new Error(`unknown command "${command}"`);
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
+main().catch((e) => {
+  console.error(`✗ ${(e as Error).message}`);
+  process.exitCode = 1;
 });

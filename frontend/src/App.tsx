@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { clock, deployment, loadSnapshot, providerName, type Snapshot } from "./chain";
+import { clock, deployment, loadSnapshot, providerName, recordedDepeg, type Snapshot } from "./chain";
 import { Gauge } from "./Gauge";
 import { PREPROD_RUN } from "./preprodRun";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
+const RUN_AT = Date.UTC(2026, 11, 12, 11, 27);
+const RUN_LABEL = "12 Dec depeg";
+
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The board opens on the depeg we ran on preprod; "Live" reads the feeds now.
+  const [view, setView] = useState<"recorded" | "live">("recorded");
+  const recorded = recordedDepeg(RUN_AT);
 
   const refresh = useCallback(() => {
     loadSnapshot()
@@ -56,7 +62,29 @@ export function App() {
 
             <section className="gauges" aria-labelledby="board-title" aria-live="polite">
               <div className="gauges-head">
-                <h2 id="board-title">Demo feeds on preprod</h2>
+                <h2 id="board-title">{view === "recorded" ? "During our preprod depeg" : "Demo feeds on preprod"}</h2>
+                <div className="toggle" role="group" aria-label="Which prices to show">
+                  <button type="button" aria-pressed={view === "recorded"} onClick={() => setView("recorded")}>
+                    {RUN_LABEL}
+                  </button>
+                  <button type="button" aria-pressed={view === "live"} onClick={() => setView("live")}>
+                    Live
+                  </button>
+                </div>
+              </div>
+              {view === "recorded" ? (
+                <>
+                  {recorded.map((g) => (
+                    <Gauge key={g.coin} g={g} />
+                  ))}
+                  <p className="sources-key">
+                    The operator moved both USDA sources to $0.90. A keeper armed the wallet, then swapped out 500, 250
+                    and 125 USDA in three windows, each paid to the owner in USDM. <a href="#run">See the transactions</a>.
+                  </p>
+                </>
+              ) : (
+                <>
+              <p className="live-line">
                 <span>
                   {snap && deployment.demo && !error ? (
                     <>
@@ -69,7 +97,7 @@ export function App() {
                     ""
                   )}
                 </span>
-              </div>
+              </p>
               {!deployment.demo && <p className="note">The demo feeds are not deployed on preprod yet.</p>}
               {error && <p className="status error">Could not read preprod: {error}</p>}
               {snap?.gauges.map((g) => <Gauge key={g.coin} g={g} />)}
@@ -79,6 +107,8 @@ export function App() {
                   more cautious of the two.
                 </p>
               )}
+                </>
+              )}
             </section>
           </div>
 
@@ -87,21 +117,17 @@ export function App() {
             <div className="story-grid">
               <div className="story-text">
                 <p>
-                  Cardano's stablecoins have slipped off their peg several times. USDA fell to $0.945 in January 2026, DJED
-                  to $0.967 in November, and USDA dipped again this month. Each recovered, and each was a day when holders had
-                  to decide, quickly and alone, whether to sell.
+                  USDA fell to $0.945 in January 2026, DJED to $0.967 in November, and USDA dipped again this month. Each
+                  time, holders had to decide alone, and fast, whether to sell.
                 </p>
                 <p>
-                  Selling in a hurry has its own cost. In November 2025 a holder swapped into USDA through a pool of about $1.9
-                  million and lost more than $6 million to slippage. With roughly $57 million in Cardano stablecoins in total, one
-                  large exit can do more damage than the depeg it runs from.
+                  Selling fast is a risk of its own. In November 2025 one trade through a $1.9 million USDA pool lost more
+                  than $6 million to slippage. Our replay shows the same effect: selling 1 million coins in one swap in a pool
+                  that size kept under half their value. Coral's slices kept over 70%.
                 </p>
+                <p>We found no automatic exit on chain, so Coral puts one inside the wallet.</p>
                 <p>
-                  We found no automatic way out on chain. Coral puts one inside the wallet: leave early, in slices, at a price two
-                  sources agree on, and get paid in the same transaction.
-                </p>
-                <p>
-                  <a href="https://github.com/UEddy/Coral/blob/main/STORY.md">The full story</a>
+                  <a href="https://github.com/UEddy/Coral/blob/main/STORY.md">Read the full story</a>
                 </p>
               </div>
               <figure className="reef">

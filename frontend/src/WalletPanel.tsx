@@ -169,7 +169,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
             </tbody>
           </table>
         ) : (
-          <p className="note">Reading the wallet from preprod…</p>
+          <p className="note">{snap ? "Could not read the wallet from preprod. It retries every 30 seconds." : "Reading the wallet from preprod…"}</p>
         )}
         <p className="note" style={{ marginTop: "1rem" }}>
           Wallet script{" "}

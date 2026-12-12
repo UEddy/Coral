@@ -10,25 +10,25 @@
   },
   "wallet": {
     "networkId": 0,
-    "ownerKeyHash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b",
+    "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",
     "settingsSeed": {
-      "outputIndex": 8,
-      "txHash": "db5589cefa8432daecc9773ece33a781de6daa7e399f892342a464948f4e9df5"
+      "outputIndex": 0,
+      "txHash": "1a4f169be2da8b91e0297ae4e68d08e3446c666308d05b180d65ba9f96d64bdb"
     },
     "walletSeed": {
-      "outputIndex": 7,
-      "txHash": "db5589cefa8432daecc9773ece33a781de6daa7e399f892342a464948f4e9df5"
+      "outputIndex": 0,
+      "txHash": "551548cfe6badac5cc55e7a471cc6d528f4c7678a24682be211c9dfec7b896dd"
     },
     "walletTokenName": "636f72616c",
     "applyDelay": 86400000,
     "config": {
       "owner": {
         "kind": "key",
-        "hash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b"
+        "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
       },
       "harbor": {
         "kind": "key",
-        "hash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b"
+        "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
       },
       "watched": [
         {
@@ -204,15 +204,15 @@
       "auctionLen": 1800000
     },
     "vaultAddress": "addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5",
-    "harborAddress": "addr_test1qqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwlu7gst0yqkc9zxa7ed73eca9w5xz9g9fm92j7rlcgw8a0s8arkjw",
+    "harborAddress": "addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq",
     "refs": {
       "wallet": {
         "outputIndex": 1,
-        "txHash": "fcc657efe89276edae212f86f7fa0aa0a25ba799db98d2a2edac526c11fbf00d"
+        "txHash": "6b466e4ad1250f3aaf791165cb8510e52c6202269b33370a93b5abaf51453019"
       },
       "guard": {
         "outputIndex": 0,
-        "txHash": "0abd7eed8bddd4b70990bc6174925fb7158cb497d430cf89415af25a4b482010"
+        "txHash": "6fa501bd840b5779cb0c53256d263a899e5912962a3ea35c5f37fc95369225ab"
       }
     }
   }

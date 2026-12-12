@@ -108,3 +108,31 @@ export const units = (q: bigint) =>
 
 export const clock = (t: number) =>
   new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * The board as it stood during the depeg we ran on preprod (see preprodRun.ts):
+ * USDA at $0.90 on both sources, DJED and USDM at $1. Built from the deployed
+ * configuration alone, so it shows without a chain read.
+ */
+export function recordedDepeg(at: number): GaugeData[] {
+  const config = activeConfig();
+  if (!config) return [];
+  const usd = (x: number): Rational => ({ num: BigInt(Math.round(x * 1e6)), den: 1_000_000n });
+  const quorum = (price: number, impaired: boolean): Quorum => ({
+    low: usd(price),
+    high: usd(price),
+    agree: true,
+    fresh: true,
+    impaired,
+    recovered: !impaired,
+    healthy: !impaired,
+  });
+  return [
+    ...config.watched.map((a) => ({ role: "watched" as const, a })),
+    ...config.havens.map((a) => ({ role: "haven" as const, a })),
+  ].map(({ role, a }) => {
+    const coin = coinName(a);
+    const price = coin === "USDA" ? 0.9 : 1;
+    return { coin, role, asset: a, quorum: quorum(price, price < 1), sources: [usd(price), usd(price)], updated: at };
+  });
+}

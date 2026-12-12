@@ -319,7 +319,8 @@ a {
 .scale {
   position: relative;
   height: 1.2rem;
-  margin-top: 0.4rem;
+  /* Clear the lower source tick, which hangs 0.85rem under the track. */
+  margin-top: 0.95rem;
   font-size: var(--s-1);
 }
 
@@ -931,4 +932,14 @@ footer ul {
   font-size: var(--s-1);
   overflow-x: auto;
   white-space: nowrap;
+}
+
+.gauges-head .toggle {
+  flex: none;
+}
+
+.live-line {
+  margin: 0 0 0.75rem;
+  color: var(--depth);
+  font-size: var(--s-1);
 }

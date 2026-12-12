@@ -103,11 +103,21 @@ Deployed on 12 Dec 2026. The record is [`off-chain/src/deployments/preprod.json`
 
 | Script | Hash / policy ID | Address |
 |---|---|---|
-| `coral_guard`: withdraw-0 spender (script hash, reward address) | `cbfa86a9f761bf4fccf93a7970fe6d59f0e1ba7e637a0c2bc432afa8` | `stake_test17r9l4p4f7asm7n7vlya8ju87d4vlpcd60e3h5rptcse2l2qufd4sp` |
-| Smart wallet (contracts-library): script hash and wallet NFT policy | `395984ba09d17ceecbf10a6624cebd15f7e729f6b250e7ad5321eae6` | `addr_test1wqu4np96p8ghemkt7y9xvfxwh52l0eef76e9pead2vs74esv59d74` |
-| Members Settings (contracts-library): policy | `cb9fafd661cbccf968fb726b0d919de86f07e7c0ead9b2f5507f1cdc` | `addr_test1wr9elt7kv89ue7tgldexkrv3nh5x7pl8cr4dnvh42pl3ehqdmxws2` |
+| `coral_guard`: withdraw-0 spender (script hash, reward address) | `b83f7ee8bc6e5c35c9e994ebb477af5eee5d8779d8d9260c01d711b4` | `stake_test17zur7lhgh3h9cdwfax2whdrh4a0wuhv808vdjfsvq8t3rdq6pe90a` |
+| Smart wallet (contracts-library): script hash and wallet NFT policy | `fd7ded491c735a3ef7d663bb2933fcea2048bd7003efb67e2a717ca7` | `addr_test1wr7hmm2fr3e450hh6e3mk2fnln4zqj9awqp7ldn79fchefcj3ps9z` |
+| Members Settings (contracts-library): policy | `90413a10b92f0ef7d2280d8a4e9df364f4981abe6fc48a9d5700fa06` | `addr_test1wzgyzwsshyhsaa7j9qxc5n5a7dj0fxq6hehufz5a2uq05psw7289e` |
 | `mock_stable`: demo USDA, DJED, USDM (policy; its address holds the reference scripts) | `460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973` | `addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5` |
 | `coral_feed`: demo price feed NFTs (policy; the feeds sit at the operator's address) | `a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423` | `addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q` |
+
+Three separate test keys play the three roles:
+
+| Role | Key hash | Address |
+|---|---|---|
+| Operator: deploys the demo coins and feeds, publishes prices | `06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b` | `addr_test1qqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwlu7gst0yqkc9zxa7ed73eca9w5xz9g9fm92j7rlcgw8a0s8arkjw` |
+| Owner: owns the guarded wallet and receives each payout | `541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190` | `addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq` |
+| Keeper: pays the haven coin and fees, co-signs with the public open-keeper key | `2c6d04f8261f78e8a93332b42931e74d910c45190caeb30b5dafb1f6` | `addr_test1qqkx6p8cyc0h369fxvetg2f3uaxezrz9ryx2avcttkhmra364g4hewzyxvpz686khmphcwytjml95csesq0du3k40djqcerlkt` |
+
+An earlier wallet, made before the guard's security fixes, is recorded in [`preprod-v1.json`](off-chain/src/deployments/preprod-v1.json).
 
 ### A depeg, run on preprod
 
@@ -164,4 +174,4 @@ The price feed datums follow the Charli3 and Orcfax layouts; the demo feeds are 
 
 ## License
 
-Apache-2.0, as declared in `on-chain/aiken.toml`. There is no LICENSE file yet.
+Apache-2.0: see [`LICENSE`](LICENSE). The on-chain package declares the same in `on-chain/aiken.toml`.

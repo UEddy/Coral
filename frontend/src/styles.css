@@ -134,26 +134,41 @@ a {
 
 /* ---------------------------------------------------------------- hero */
 
+/* Copy on the left, the live tide board on the right; stacked on a phone. */
+.hero-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+  padding: clamp(2rem, 6vw, 4.5rem) 0 clamp(3.5rem, 8vw, 6.5rem);
+}
+
+@media (max-width: 60rem) {
+  .hero-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .hero {
-  padding: clamp(2rem, 6vw, 4.5rem) 0 2rem;
   display: grid;
   gap: 1.5rem;
 }
 
 .hero h1 {
   font-family: var(--display);
-  font-size: clamp(var(--s4), 6vw, var(--s5));
+  font-size: clamp(2.6rem, 5.6vw, 4.6rem);
   font-weight: 700;
   font-stretch: 85%;
-  line-height: 1.02;
+  line-height: 0.98;
   letter-spacing: -0.035em;
   margin: 0;
-  max-width: 16ch;
+  max-width: 13ch;
+  text-wrap: balance;
 }
 
 .hero p {
   font-size: var(--s1);
-  max-width: 44ch;
+  max-width: 40ch;
   margin: 0;
   color: var(--depth);
 }
@@ -164,13 +179,13 @@ a {
   gap: 0.75rem;
 }
 
-/* ---------------------------------------------------------------- gauges */
+/* ---------------------------------------------------------------- tide board */
 
 .gauges {
   background: var(--foam);
-  border-radius: 1.5rem;
-  padding: clamp(1rem, 3vw, 2rem) clamp(1rem, 3vw, 2.25rem);
-  margin-bottom: clamp(3rem, 8vw, 6rem);
+  border-radius: 1.75rem;
+  padding: clamp(1.1rem, 2.5vw, 1.75rem) clamp(1.1rem, 2.5vw, 1.9rem) 0.5rem;
+  box-shadow: 0 1px 0 var(--mist);
 }
 
 .gauges-head {
@@ -178,52 +193,158 @@ a {
   justify-content: space-between;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.25rem 1rem;
+  padding-bottom: 0.5rem;
+}
+
+.gauges-head h2 {
+  font-family: var(--display);
+  font-size: var(--s1);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.gauges-head span {
   color: var(--depth);
   font-size: var(--s-1);
-  padding-bottom: 0.75rem;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--kelp);
+  margin-right: 0.4rem;
+  vertical-align: 0.05em;
 }
 
 .gauge {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr) 15rem;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 1.25rem 0;
+  padding: 1.1rem 0 1rem;
 }
 
 .gauge + .gauge {
-  border-top: 1px solid var(--mist);
+  border-top: 1px solid var(--shoal);
 }
 
-.coin {
+.gauge-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.gauge .coin {
   font-family: var(--display);
-  font-size: var(--s3);
+  font-size: var(--s2);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
 }
 
-.coin small {
-  display: block;
-  font-family: var(--text);
-  font-size: var(--s-1);
-  font-weight: 400;
-  letter-spacing: 0;
+.gauge .role {
   color: var(--depth);
-  margin-top: 0.35rem;
+  font-size: var(--s-1);
 }
 
-.price {
+.gauge .price {
+  margin-left: auto;
   font-size: var(--s2);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
+.gauge.is-below .price {
+  color: var(--coral-ink);
+}
+
+/* The track: water fills to the price; the peg and the line stand across it. */
+.track {
+  position: relative;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--shoal);
+  margin: 0.55rem 0;
+}
+
+.track .water {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--water);
+  transition: width 600ms ease;
+}
+
+.gauge.is-below .track .water {
+  background: var(--coral);
+}
+
+.track .mark {
+  position: absolute;
+  top: -0.45rem;
+  bottom: -0.45rem;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--ink);
+}
+
+.track .mark.line {
+  width: 4px;
+  top: -0.6rem;
+  bottom: -0.6rem;
+  border-radius: 2px;
+  background: var(--coral);
+}
+
+.track .tick {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 0.35rem solid transparent;
+  border-right: 0.35rem solid transparent;
+}
+
+.track .tick.a {
+  top: -0.85rem;
+  border-top: 0.45rem solid var(--ink);
+}
+
+.track .tick.b {
+  bottom: -0.85rem;
+  border-bottom: 0.45rem solid var(--depth);
+}
+
+.scale {
+  position: relative;
+  height: 1.2rem;
+  margin-top: 0.4rem;
+  font-size: var(--s-1);
+}
+
+.scale span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.scale .line-label {
+  transform: translateX(-100%);
+  padding-right: 0.4rem;
+  color: var(--coral-ink);
+  font-weight: 600;
+}
+
+.scale .peg-label {
+  transform: translateX(-50%);
+  color: var(--depth);
+}
+
 .verdict {
   font-size: var(--s-1);
   color: var(--depth);
-  margin-top: 0.25rem;
+  margin-top: 0.3rem;
 }
 
 .verdict.below {
@@ -235,21 +356,17 @@ a {
   color: var(--kelp);
 }
 
-.gauge svg {
-  width: 100%;
-  height: 4.5rem;
-  overflow: visible;
+.gauges .note,
+.gauges .status {
+  padding-bottom: 1rem;
 }
 
-@media (max-width: 52rem) {
-  .gauge {
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem 1rem;
-  }
-  .gauge svg {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
+.sources-key {
+  border-top: 1px solid var(--shoal);
+  padding: 0.8rem 0 0.9rem;
+  margin: 0;
+  color: var(--depth);
+  font-size: var(--s-1);
 }
 
 /* ---------------------------------------------------------------- sections */
@@ -273,6 +390,127 @@ section.block > .lede {
   color: var(--depth);
   font-size: var(--s1);
   margin: 0 0 2rem;
+}
+
+/* ---------------------------------------------------------------- story */
+
+.story-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: start;
+}
+
+.story-text p {
+  font-size: var(--s1);
+  line-height: 1.55;
+  max-width: 40ch;
+  margin: 0 0 1.1rem;
+}
+
+.story-text p:first-child {
+  font-family: var(--display);
+  font-size: var(--s2);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.reef {
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.reef img {
+  width: clamp(9rem, 18vw, 13.5rem);
+  height: auto;
+}
+
+.reef figcaption {
+  font-size: var(--s0);
+  color: var(--depth);
+  max-width: 30ch;
+  border-left: 3px solid var(--coral);
+  padding-left: 0.9rem;
+}
+
+@media (max-width: 52rem) {
+  .story-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reef {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .reef img {
+    width: 6.5rem;
+  }
+}
+
+/* ---------------------------------------------------------------- preprod run */
+
+/* A tide log: one row per transaction, the actor on the left. */
+.run {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--foam);
+  border-radius: 1.5rem;
+  overflow: hidden;
+}
+
+.run li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.9rem clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.run li + li {
+  border-top: 1px solid var(--shoal);
+}
+
+.run .who {
+  font-size: var(--s-1);
+  font-weight: 600;
+  color: var(--depth);
+}
+
+.run li.keeper .who {
+  color: var(--kelp);
+}
+
+.run li.owner .who {
+  color: var(--ink);
+}
+
+.run .what {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.run .what span {
+  color: var(--depth);
+  font-size: var(--s-1);
+}
+
+.run .tx {
+  font-size: var(--s-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+@media (max-width: 40rem) {
+  .run li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.2rem 0.75rem;
+  }
+  .run .who {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ---------------------------------------------------------------- wallet */
@@ -625,4 +863,16 @@ footer ul {
   .chart {
     padding: 1rem 0.75rem 0.5rem;
   }
+}
+
+/* Phones: a calmer story lead, and room between the holdings columns. */
+@media (max-width: 40rem) {
+  .story-text p:first-child {
+    font-size: var(--s1);
+  }
+}
+
+.holdings th + th,
+.holdings td + td {
+  padding-left: 0.9rem;
 }

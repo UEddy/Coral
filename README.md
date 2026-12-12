@@ -1,6 +1,10 @@
+<p><img src="brand/coral-lockup.png" alt="Coral" width="260"></p>
+
 # Coral
 
 Automatic depeg protection for Cardano stablecoins.
+
+![Your stablecoins step aside when they lose their peg.](brand/social-card.png)
 
 Coral is a spender for the [contracts-library](https://github.com/input-output-hk/contracts-library-aiken) smart wallet. You set a depeg line for each stablecoin you hold. When two independent price sources both put a coin at or below that line, anyone can swap it out of your wallet for a healthy stablecoin, in limited amounts, at a price the wallet's own contract checks. The healthy coin is paid to you in the same transaction. You can still withdraw at any time.
 
@@ -10,9 +14,13 @@ Built for the Cardano DevX Hackathon 2026. This is unaudited hackathon code runn
 
 - UEddy ([github.com/UEddy](https://github.com/UEddy))
 
-## The problem
+## Why we built it
 
 Cardano stablecoins have depegged several times. USDA fell to $0.945 in January 2026, DJED to $0.967 in November 2026, and USDA dipped again to $0.962 this month. Holders find out after the fact. A stop-loss order needs a centralised exchange, a bot with your keys, or someone awake at the right hour.
+
+Selling in a hurry costs money too. In November 2025 a holder swapped into USDA through a pool of about $1.9 million and lost more than $6 million to slippage. With about $57 million in Cardano stablecoins in total, one large exit can do more damage than the depeg. Coral leaves early, in slices, at a price two sources agree on.
+
+The name comes from reefs, which break waves before they reach the shore. The full story, including how we chose the idea, is in [STORY.md](STORY.md).
 
 ## How Coral works
 
@@ -110,6 +118,7 @@ Setup: demo coins and feeds [`db5589cefa…`](https://preprod.cardanoscan.io/tra
 on-chain/    Aiken: coral_guard, coral_feed, mock_stable, lib/coral (pricing, oracle, guard) and tests
 off-chain/   MeshJS: encoders, a bigint mirror of the on-chain pricing, transaction parts, client, keeper, CLI, replay
 frontend/    Vite + React web app on preprod
+brand/       logo mark, lockup and social card
 devnet/      Yaci DevKit local chain and smoke test
 blueprint/   CIP-57 blueprint written by the on-chain build (plutus.json)
 spec/        Coral specification and threat model

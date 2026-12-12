@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { clock, deployment, loadSnapshot, providerName, type Snapshot } from "./chain";
 import { Gauge } from "./Gauge";
+import { PREPROD_RUN } from "./preprodRun";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
@@ -36,31 +37,82 @@ export function App() {
         </header>
 
         <main id="top">
-          <section className="hero" aria-labelledby="hero-title">
-            <h1 id="hero-title">Your stablecoins step aside when they lose their peg.</h1>
-            <p>
-              Coral watches the coins in your Cardano smart wallet. If two price sources both put one below your line, it
-              swaps it out in limited amounts for a healthy stablecoin, paid to you in the same transaction.
-            </p>
-            <div className="actions">
-              <a className="button" href="#wallet">
-                Try the demo wallet
-              </a>
-              <a className="button quiet" href="#replay">
-                Replay a real depeg
-              </a>
+          <div className="hero-wrap">
+            <section className="hero" aria-labelledby="hero-title">
+              <h1 id="hero-title">Your stablecoins step aside when they lose their peg.</h1>
+              <p>
+                Coral watches the stablecoins in your Cardano smart wallet. When two price sources both put one below your
+                line, it swaps that coin out in limited amounts for a healthy one, paid to you in the same transaction.
+              </p>
+              <div className="actions">
+                <a className="button" href="#wallet">
+                  Try the demo wallet
+                </a>
+                <a className="button quiet" href="#replay">
+                  Replay a real depeg
+                </a>
+              </div>
+            </section>
+
+            <section className="gauges" aria-labelledby="board-title" aria-live="polite">
+              <div className="gauges-head">
+                <h2 id="board-title">Demo feeds on preprod</h2>
+                <span>
+                  {snap && deployment.demo && !error ? (
+                    <>
+                      <span className="live-dot" aria-hidden="true" />
+                      Updated {clock(snap.gauges[0]?.updated ?? snap.now)}
+                    </>
+                  ) : deployment.demo && !error ? (
+                    "Reading the feeds…"
+                  ) : (
+                    ""
+                  )}
+                </span>
+              </div>
+              {!deployment.demo && <p className="note">The demo feeds are not deployed on preprod yet.</p>}
+              {error && <p className="status error">Could not read preprod: {error}</p>}
+              {snap?.gauges.map((g) => <Gauge key={g.coin} g={g} />)}
+              {snap && (
+                <p className="sources-key">
+                  Ticks above the track show the Charli3-style source, ticks below the Orcfax-style one. Coral acts on the
+                  more cautious of the two.
+                </p>
+              )}
+            </section>
+          </div>
+
+          <section className="block story" id="why" aria-labelledby="why-title">
+            <h2 id="why-title">Why we built it</h2>
+            <div className="story-grid">
+              <div className="story-text">
+                <p>
+                  Cardano's stablecoins have slipped off their peg several times. USDA fell to $0.945 in January 2026, DJED
+                  to $0.967 in November, and USDA dipped again this month. Each recovered, and each was a day when holders had
+                  to decide, quickly and alone, whether to sell.
+                </p>
+                <p>
+                  Selling in a hurry has its own cost. In November 2025 a holder swapped into USDA through a pool of about $1.9
+                  million and lost more than $6 million to slippage. With roughly $57 million in Cardano stablecoins in total, one
+                  large exit can do more damage than the depeg it runs from.
+                </p>
+                <p>
+                  We found no automatic way out on chain. Coral puts one inside the wallet: leave early, in slices, at a price two
+                  sources agree on, and get paid in the same transaction.
+                </p>
+                <p>
+                  <a href="https://github.com/UEddy/Coral/blob/main/STORY.md">The full story</a>
+                </p>
+              </div>
+              <figure className="reef">
+                <img src="/coral-mark-bare.svg" alt="" width={220} height={204} />
+                <figcaption>
+                  A reef breaks a wave before it reaches the shore. Reefs take out about 97% of a wave's energy (Ferrario et
+                  al., 2014). Coral does that for a balance.
+                </figcaption>
+              </figure>
             </div>
           </section>
-
-          <div className="gauges" aria-live="polite">
-            <div className="gauges-head">
-              <span>Live from the demo price feeds on preprod</span>
-              <span>{!deployment.demo || error ? "" : snap ? `Feeds updated ${clock(snap.gauges[0]?.updated ?? snap.now)}` : "Reading the feeds…"}</span>
-            </div>
-            {!deployment.demo && <p className="note">The demo feeds are not deployed on preprod yet.</p>}
-            {error && <p className="status error">Could not read preprod: {error}</p>}
-            {snap?.gauges.map((g) => <Gauge key={g.coin} g={g} />)}
-          </div>
 
           <section className="block" id="wallet" aria-labelledby="wallet-title">
             <h2 id="wallet-title">The guarded wallet</h2>
@@ -69,6 +121,28 @@ export function App() {
               else can only arm, disarm or swap, on the terms below.
             </p>
             <WalletPanel snap={snap} refresh={refresh} />
+          </section>
+
+          <section className="block" id="run" aria-labelledby="run-title">
+            <h2 id="run-title">A depeg, run on preprod</h2>
+            <p className="lede">
+              On 12 December we pushed the demo USDA feeds to $0.90 and let the public keeper work. These are the
+              transactions, in order. Each one passed the guard on chain.
+            </p>
+            <ol className="run">
+              {PREPROD_RUN.map((r) => (
+                <li key={r.tx} className={r.kind}>
+                  <span className="who">{r.kind === "keeper" ? "Keeper" : r.kind === "owner" ? "Owner" : "Feeds"}</span>
+                  <span className="what">
+                    <strong>{r.step}</strong>
+                    <span>{r.detail}</span>
+                  </span>
+                  <a className="tx" href={`https://preprod.cardanoscan.io/transaction/${r.tx}`} target="_blank" rel="noreferrer">
+                    {r.tx.slice(0, 8)}…{r.tx.slice(-4)}
+                  </a>
+                </li>
+              ))}
+            </ol>
           </section>
 
           <section className="block" id="replay" aria-labelledby="replay-title">

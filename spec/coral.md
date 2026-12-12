@@ -289,6 +289,7 @@ end-to-end test.
 | One oracle publish both arms and feeds the swaps, so the arm delay never forces a second look | a swap's watched-coin readings must be created after `armed_at` | a compromised source that publishes twice |
 | A reading from early in a depeg prices swaps long after a recovery | swap readings may be at most `min(max_feed_age, fill_window)` old: one reading prices at most one window | up to one window's allowance on a reading that is out of date |
 | The harbor or the fee recipient is the wallet's own address, stranding payouts there | `publish` refuses a config whose `harbor` or `fee_to` is the wallet credential | none found |
+| ADA configured as a watched coin or a haven, so swaps compete with the wallet's minimum-UTxO | the off-chain setup refuses it | the guard itself does not check; a hand-built config could include ADA |
 | A keeper counts one output as both the payout and the fee | `config_valid` requires `fee_to ≠ harbor`; both outputs carry the wallet input tag | none found |
 | A keeper backdates the arm, or claims a later discount | `armed_at = upper`; discount computed from `lower` | none found |
 | A keeper drains the wallet | rate limit per window; only the impaired coin; payment enforced | a full drain at fair price over several windows during a true depeg is the intended behaviour |

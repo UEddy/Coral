@@ -456,6 +456,10 @@ export async function setupGuardedWallet(
   for (const [name, c] of [["harbor", p.config.harbor], ["fee recipient", p.config.feeTo]] as const) {
     if (c.kind === "script" && c.hash === s.walletHash) throw new Error(`the ${name} may not be the wallet itself`);
   }
+  if ([...p.config.watched, ...p.config.havens].some((a) => a.asset.policy === "")) {
+    // The wallet's own ADA pays its minimum-UTxO; a swap or payout in ADA would compete with it.
+    throw new Error("ADA cannot be a watched coin or a haven: use native stablecoins");
+  }
   if (p.config.feeBps < 0 || p.config.feeBps > p.config.discountMinBps) {
     throw new Error("the protocol fee must be between 0 and the minimum discount");
   }

@@ -96,6 +96,9 @@ async function refused(p: Promise<unknown>, why: string) {
 (canRun ? describe : describe.skip)("Coral on a Yaci devnet", () => {
   it("arms, evacuates within its limits, disarms, and lets the owner out", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
+    // Progress lines, so a stall on a slow devnet shows where it stopped.
+    const t0 = Date.now();
+    const step = (what: string) => console.log(`[e2e +${Math.round((Date.now() - t0) / 1000)}s] ${what}`);
 
     async function newWallet(topups: string[]) {
       const brewed = MeshWallet.brew();
@@ -118,7 +121,7 @@ async function refused(p: Promise<unknown>, why: string) {
     const submit = async (built: BuiltTx, signers: Parameters<BuiltTx["sign"]>[0] = undefined) => {
       await built.sign(signers);
       await built.submit();
-      await waitForTx(provider, built.txHash);
+      await waitForTx(provider, built.txHash, 120_000);
       return built.txHash;
     };
 
@@ -128,6 +131,7 @@ async function refused(p: Promise<unknown>, why: string) {
     expect(deserializeAddress(await okw.getChangeAddress()).pubKeyHash).toBe(OPEN_KEEPER.keyHash);
 
     // ---- demo environment: three coins, seven feeds
+    step("demo environment: three coins, seven feeds");
     const now0 = await chainTime(provider);
     const demo = await deployDemo(ctx, operator.wallet, { market: CALM_MARKET, now: now0, supply: units(1_000_000) });
     await submit(demo.built);
@@ -155,6 +159,7 @@ async function refused(p: Promise<unknown>, why: string) {
     );
 
     // ---- the owner creates a guarded wallet
+    step("the owner creates a guarded wallet");
     const config: GuardConfig = {
       owner: { kind: "key", hash: owner.keyHash },
       harbor: { kind: "key", hash: owner.keyHash },
@@ -210,9 +215,11 @@ async function refused(p: Promise<unknown>, why: string) {
     const asKeeper = { signers: [keeper.wallet, openKeeperSigner()] };
 
     // ---- refusals while the market is calm
+    step("refusals while the market is calm");
     await refused(arm(await keeperIn(), 0), "arm while calm");
 
     // ---- USDA depegs to $0.90 on both sources
+    step("USDA depegs to $0.90 on both sources");
     await publish({ ...CALM_MARKET, USDA: r(90, 100) });
     // Arming a coin that is still healthy (DJED) is refused.
     await refused(arm(await keeperIn(), 1), "arm a healthy coin");
@@ -225,7 +232,7 @@ async function refused(p: Promise<unknown>, why: string) {
     // Before the arm delay has passed, evacuating is refused.
     await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0), "evacuate before the arm delay");
 
-    await waitUntil(provider, armedAt + config.armDelay + 1_000);
+    await waitUntil(provider, armedAt + config.armDelay + 1_000, 120_000);
     // Refresh the feeds so the window can run well past the arm.
     await publish({ ...CALM_MARKET, USDA: r(90, 100) });
 
@@ -236,6 +243,7 @@ async function refused(p: Promise<unknown>, why: string) {
     await refused(evacuate({ ...(await keeperIn()), harborAddress: keeper.address }, 0, 0), "pay the wrong harbor");
 
     // ---- the evacuation: half the USDA (the window's allowance) for USDM
+    step("the evacuation: half the USDA (the window's allowance) for USDM");
     const ownerUsdmBefore = await balanceOf(owner.address, unit(USDM));
     const ev = await evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0);
     expect(ev.quote.take).toBe(units(500));
@@ -264,12 +272,14 @@ async function refused(p: Promise<unknown>, why: string) {
     );
 
     // ---- USDA recovers: disarm
+    step("USDA recovers: disarm");
     await publish(CALM_MARKET);
     await submit(await disarm(await keeperIn(), 0), asKeeper);
     w = await fetchWallet(ctx, spec);
     expect(w.state[0].armedAt).toBe(0n);
 
     // ---- the owner takes DJED out freely
+    step("the owner takes DJED out freely");
     const t = await chainTime(provider);
     await submit(
       await ownerWithdraw(ctx, owner.wallet, spec, {

@@ -1,4 +1,4 @@
-# Why we built Coral
+# Why I built Coral
 
 ## A stablecoin is a promise about one number
 
@@ -14,11 +14,11 @@ In November 2025 a holder swapped ADA into USDA through a pool that held about $
 
 That one trade explains most of Coral's design. Cardano's stablecoin market is small, about $56 to 59 million in total in November 2026, so a big exit made all at once can do more damage than the depeg it was meant to escape. The right response to a falling coin is to leave early, in limited amounts, at a price someone has checked.
 
-We tested that against five real depegs. In a pool the size of that USDA pool, selling 1 million coins in one swap at a $0.97 line kept 46 to 47% of their value. Coral, which lets a keeper take only what it can resell there within its discount, kept 72% through the UST collapse and 95% or more in the depegs that recovered. The tables are in [`off-chain/replay/RESULTS.md`](off-chain/replay/RESULTS.md).
+I tested that against five real depegs. In a pool the size of that USDA pool, selling 1 million coins in one swap at a $0.97 line kept 46 to 47% of their value. Coral, which lets a keeper take only what it can resell there within its discount, kept 72% through the UST collapse and 95% or more in the depegs that recovered. The tables are in [`off-chain/replay/RESULTS.md`](off-chain/replay/RESULTS.md).
 
-## What we looked for and didn't find
+## What I looked for and didn't find
 
-Before writing code we went through what other teams in this hackathon were building (vesting, escrow, savings circles and AI-agent wallets were already crowded) and through Cardano's own failures: exploits, oracle questions, thin liquidity and the depegs above. We searched for an automatic depeg exit for Cardano stablecoin holders and found none on chain. The options were to watch the price yourself, hand your keys to a bot, or move your coins to an exchange.
+Before writing code I went through what other teams in this hackathon were building (vesting, escrow, savings circles and AI-agent wallets were already crowded) and through Cardano's own failures: exploits, oracle questions, thin liquidity and the depegs above. I searched for an automatic depeg exit for Cardano stablecoin holders and found none on chain. The options were to watch the price yourself, hand your keys to a bot, or move your coins to an exchange.
 
 ContractsLibrary's smart wallet made a fourth option possible. A wallet can register spender scripts that run on each spend, so a rule can live inside the wallet itself, where the owner's funds already are.
 

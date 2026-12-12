@@ -13,11 +13,11 @@
     "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",
     "settingsSeed": {
       "outputIndex": 1,
-      "txHash": "13f3ca54a3ebac4c1801109da5b7f35ad318ae2a2e3929d75f1c6a688b2b17bd"
+      "txHash": "10d2cf9df73b1e394bf6d77b8f6907171f6f52529f603e1f3d45794e033c9f10"
     },
     "walletSeed": {
       "outputIndex": 0,
-      "txHash": "48fc915bea921e5ff3a765f5ba140af418c78f7fbcf4dd0601a093c4b231ee7b"
+      "txHash": "ce344824a1f18af3d6deb1e3d6bef1ac917114b8686b6067ba021ec8b9495d77"
     },
     "walletTokenName": "636f72616c",
     "applyDelay": 86400000,
@@ -201,24 +201,29 @@
       "fillWindow": 600000,
       "discountMinBps": 50,
       "discountMaxBps": 300,
-      "auctionLen": 1800000
+      "auctionLen": 1800000,
+      "feeBps": 10,
+      "feeTo": {
+        "kind": "key",
+        "hash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b"
+      }
     },
     "vaultAddress": "addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5",
     "harborAddress": "addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq",
     "refs": {
       "wallet": {
         "outputIndex": 1,
-        "txHash": "a4f1bb0e86e6294aa1e66458bd59d478fb9f2053ea8146ceb3a911b88c5af23e"
+        "txHash": "b587913abdda925495c9f9a6ff7b2943ad385958b9bbab432f0bd1f1bda5bd94"
       },
       "guard": {
         "outputIndex": 0,
-        "txHash": "7cbc5efd1ede7be3b41a337fb0ef17e4dd427d7536999aa06e2b80235808fa3b"
+        "txHash": "88fabf7f738b950742464164ed68c6ba5281abd9d4f4007f2d5ce70ac1a63fbc"
       }
     },
     "deployed": {
-      "guardHash": "85e4539e785fe1e9f512bc38a9f29039ba55e4fc5126e713951c483e",
-      "walletHash": "291c3ca4e4bbec713d558b61610e97fb1feea97cef2a12ca86e6be71",
-      "depositorHash": "a424568ad77b17e39ce99c3477dbc64806fd000cff298791dcc1fd31"
+      "guardHash": "2680c35706151c1329e1578630e122c16cde9aad6df9d1a0e8898233",
+      "walletHash": "43e8369a1d94cc9fad9688b00b05972397f66728cb848a7c3fb52125",
+      "depositorHash": "1e97002d73dcb9d4f9a632bf336f50011dbeca86c68f43a08d3ea426"
     }
   }
 }

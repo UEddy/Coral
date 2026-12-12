@@ -12,7 +12,7 @@ const RUN_LABEL = "12 Dec depeg";
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The board opens on the depeg we ran on preprod; "Live" reads the feeds now.
+  // The board opens on the depeg I ran on preprod; "Live" reads the feeds now.
   const [view, setView] = useState<"recorded" | "live">("recorded");
   const recorded = recordedDepeg(RUN_AT);
 
@@ -62,7 +62,7 @@ export function App() {
 
             <section className="gauges" aria-labelledby="board-title" aria-live="polite">
               <div className="gauges-head">
-                <h2 id="board-title">{view === "recorded" ? "During our preprod depeg" : "Demo feeds on preprod"}</h2>
+                <h2 id="board-title">{view === "recorded" ? "During the preprod depeg" : "Demo feeds on preprod"}</h2>
                 <div className="toggle" role="group" aria-label="Which prices to show">
                   <button type="button" aria-pressed={view === "recorded"} onClick={() => setView("recorded")}>
                     {RUN_LABEL}
@@ -113,7 +113,7 @@ export function App() {
           </div>
 
           <section className="block story" id="why" aria-labelledby="why-title">
-            <h2 id="why-title">Why we built it</h2>
+            <h2 id="why-title">Why I built it</h2>
             <div className="story-grid">
               <div className="story-text">
                 <p>
@@ -122,10 +122,10 @@ export function App() {
                 </p>
                 <p>
                   Selling fast is a risk of its own. In November 2025 one trade through a $1.9 million USDA pool lost more
-                  than $6 million to slippage. Our replay shows the same effect: selling 1 million coins in one swap in a pool
+                  than $6 million to slippage. My replay shows the same effect: selling 1 million coins in one swap in a pool
                   that size kept under half their value. Coral's slices kept over 70%.
                 </p>
-                <p>We found no automatic exit on chain, so Coral puts one inside the wallet.</p>
+                <p>I found no automatic exit on chain, so Coral puts one inside the wallet.</p>
                 <p>
                   <a href="https://github.com/UEddy/Coral/blob/main/STORY.md">Read the full story</a>
                 </p>
@@ -192,13 +192,17 @@ export function App() {
               </li>
               <li>
                 <h3>Wait</h3>
-                <p>The arm delay runs out, so one bad reading cannot trigger a swap. The clock starts at the latest time the arm could land.</p>
+                <p>
+                  The arm delay runs out and the oracles publish again. A swap is priced only from readings made after the arm, so
+                  the reading that armed can never sell. The clock starts at the latest time the arm could land.
+                </p>
               </li>
               <li>
                 <h3>Swap out</h3>
                 <p>
                   Only that coin leaves, up to half the balance per window. You receive a healthy stablecoin at the cautious price,
-                  less a discount that starts at 0.5% and grows to 3%.
+                  less a discount that starts at 0.5% and grows to 3%. The keeper also pays a 0.1% protocol fee on top; your
+                  payout stays the same.
                 </p>
               </li>
               <li>

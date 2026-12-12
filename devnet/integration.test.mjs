@@ -49,7 +49,7 @@ function fail(msg) {
 }
 
 // `just test` (scripts/devnet-test.sh) starts an ephemeral devnet and passes
-// INDEXER_URL via the environment; otherwise we read the shared ../.env (e.g. a
+// INDEXER_URL via the environment; otherwise it reads the shared ../.env (e.g. a
 // persistent devnet started with `just dev`). The environment wins.
 const fileEnv = readEnv(envPath);
 const indexerUrl = (process.env.INDEXER_URL ?? fileEnv.INDEXER_URL ?? "").trim();

@@ -22,24 +22,24 @@ Team name: **Eddy**
 |---|---|
 | UEddy | [github.com/UEddy](https://github.com/UEddy) |
 
-## Why we built it
+## Why I built it
 
 Cardano stablecoins have depegged several times. USDA fell to $0.945 in January 2026, DJED to $0.967 in November 2026, and USDA dipped again to $0.962 this month. Holders find out after the fact. A stop-loss order needs a centralised exchange, a bot with your keys, or someone awake at the right hour.
 
 Selling in a hurry costs money too. In November 2025 a holder swapped into USDA through a pool of about $1.9 million and lost more than $6 million to slippage. With about $57 million in Cardano stablecoins in total, one large exit can do more damage than the depeg. Coral leaves early, in slices, at a price two sources agree on.
 
-The name comes from reefs, which break waves before they reach the shore. The full story, including how we chose the idea, is in [STORY.md](STORY.md).
+The name comes from reefs, which break waves before they reach the shore. The full story, including how I chose the idea, is in [STORY.md](STORY.md).
 
 ## How Coral works
 
 A guarded wallet is a contracts-library smart wallet with `coral_guard` registered in its `spenders`. The wallet runs the guard (as a withdraw-0 script) on each spend. Its owner signs as normal and the guard steps aside. Anyone else can do only four things, and only on these terms:
 
 1. **Arm.** Both price sources are fresh, agree within 1%, and put the coin at or below the owner's line. Nothing leaves the wallet. The arm time is recorded as the latest time the transaction could land.
-2. **Wait.** The arm delay must pass before a swap, so a single bad reading cannot drain the wallet.
+2. **Wait.** The arm delay must pass, and the oracles must publish again: a swap is priced only from readings made after the arm and no older than one window. The reading that armed can never sell, and one reading can price at most one window's share.
 3. **Swap out.** Only the armed coin leaves, up to a set share of the balance per window. The owner's harbor address receives a healthy stablecoin, priced at the cautious rate (the coin going out at the higher of the two sources, the coin coming in at the lower), less a discount for the keeper that starts at 0.5% and grows to 3% the longer the depeg lasts.
 4. **Disarm.** Both sources show the coin above the line again, and swaps stop.
 
-Keepers earn that discount, so they have a reason to watch. The demo uses an **open keeper**: a member key whose signing key is published in the code, so anyone can run the keeper and the contract alone decides what it may do.
+Keepers earn that discount, so they have a reason to watch. On each swap the keeper also pays a protocol fee, a share of the payout (0.1% in the demo) sent to the operator in the same transaction. The contract enforces it and caps it at the minimum discount, so the owner's payout does not change and keepers stay in profit. The demo uses an **open keeper**: a member key whose signing key is published in the code, so anyone can run the keeper and the contract alone decides what it may do.
 
 The full rules, invariants and threat model are in [`spec/coral.md`](spec/coral.md).
 
@@ -80,7 +80,7 @@ just build    # validators → blueprint → off-chain library → web app
 just test     # Aiken tests, off-chain tests, web app tests, devnet end-to-end
 ```
 
-The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, then arms, waits, evacuates, disarms and withdraws, and checks that six forbidden transactions are refused: five by the guard, and a deposit of a coin Coral does not watch by the wallet's deposit allow-list. CI runs the same test on a fresh devnet for each push.
+The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, then arms, waits, evacuates, disarms and withdraws, and checks that eight forbidden transactions are refused: seven by the guard (among them a swap priced from the readings that armed, and a swap that skips the protocol fee), and a deposit of a coin Coral does not watch by the wallet's deposit allow-list. CI runs the same test on a fresh devnet for each push.
 
 ### The web app (preprod)
 
@@ -109,10 +109,10 @@ Deployed on 12 Dec 2026. The record is [`off-chain/src/deployments/preprod.json`
 
 | Script | Hash / policy ID | Address |
 |---|---|---|
-| `coral_guard`: withdraw-0 spender (script hash, reward address) | `85e4539e785fe1e9f512bc38a9f29039ba55e4fc5126e713951c483e` | `stake_test17zz7g5u70p07r604z27r320jjqum540yl3gjdecnj5wys0spzdutm` |
-| Smart wallet (contracts-library): script hash and wallet NFT policy | `291c3ca4e4bbec713d558b61610e97fb1feea97cef2a12ca86e6be71` | `addr_test1wq53c09yuja7cufa2k9kzcgwjla3lm4f0nhj5yk2smntuugq38nfp` |
-| Members Settings (contracts-library): policy | `c7b83949e4033ac6328fbc86b2a4c7d54fce9e3bac3daf65687e37a4` | `addr_test1wrrmsw2fuspn433j377gdv4ycl25ln578wkrmtm9dplr0fqevy47a` |
-| Deposit allow-list (contracts-library `asset_deposit_allow_list`): depositor (script hash, reward address) | `a424568ad77b17e39ce99c3477dbc64806fd000cff298791dcc1fd31` | `stake_test17zjzg4526aa30cuuaxwrga7mceyqdlgqpnljnpu3mnql6vg57l3ue` |
+| `coral_guard`: withdraw-0 spender (script hash, reward address) | `2680c35706151c1329e1578630e122c16cde9aad6df9d1a0e8898233` | `stake_test17qngps6hqc23cyefu9tcvv8pytqkeh5644kln5dqazycyvc8kv3m9` |
+| Smart wallet (contracts-library): script hash and wallet NFT policy | `43e8369a1d94cc9fad9688b00b05972397f66728cb848a7c3fb52125` | `addr_test1wpp7sd56rk2ve8adj6ytqzc9ju3e0an89r9cfznu876jzfgtxp77y` |
+| Members Settings (contracts-library): policy | `21d459eb73cbaef3e4050cb5dcff189c4fa2215a184b7b7ccb29c7c6` | `addr_test1wqsagk0tw096aulyq5xtth8lrzwylg3ptgvyk7muev5u03syastp9` |
+| Deposit allow-list (contracts-library `asset_deposit_allow_list`): depositor (script hash, reward address) | `1e97002d73dcb9d4f9a632bf336f50011dbeca86c68f43a08d3ea426` | `stake_test17q0fwqpdw0wtn48e5cet7vm02qq3m0k2smrg7saq35l2gfsqe7kpk` |
 | `mock_stable`: demo USDA, DJED, USDM (policy; its address holds the reference scripts) | `460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973` | `addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5` |
 | `coral_feed`: demo price feed NFTs (policy; the feeds sit at the operator's address) | `a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423` | `addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q` |
 
@@ -120,11 +120,11 @@ Three separate test keys play the three roles:
 
 | Role | Key hash | Address |
 |---|---|---|
-| Operator: deploys the demo coins and feeds, publishes prices | `06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b` | `addr_test1qqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwlu7gst0yqkc9zxa7ed73eca9w5xz9g9fm92j7rlcgw8a0s8arkjw` |
+| Operator: deploys the demo coins and feeds, publishes prices, receives the protocol fee | `06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b` | `addr_test1qqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwlu7gst0yqkc9zxa7ed73eca9w5xz9g9fm92j7rlcgw8a0s8arkjw` |
 | Owner: owns the guarded wallet and receives each payout | `541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190` | `addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq` |
 | Keeper: pays the haven coin and fees, co-signs with the public open-keeper key | `2c6d04f8261f78e8a93332b42931e74d910c45190caeb30b5dafb1f6` | `addr_test1qqkx6p8cyc0h369fxvetg2f3uaxezrz9ryx2avcttkhmra364g4hewzyxvpz686khmphcwytjml95csesq0du3k40djqcerlkt` |
 
-Earlier wallets are recorded in [`preprod-v1.json`](off-chain/src/deployments/preprod-v1.json), [`preprod-v2.json`](off-chain/src/deployments/preprod-v2.json) and [`preprod-v3.json`](off-chain/src/deployments/preprod-v3.json). The v3 wallet was deployed from a stale local build, so its guard missed the latest fixes. `preprod.json` now records the deployed script hashes, and a test (run in CI) fails when a fresh build of this commit differs from them.
+Earlier wallets are recorded in [`preprod-v1.json`](off-chain/src/deployments/preprod-v1.json), [`preprod-v2.json`](off-chain/src/deployments/preprod-v2.json), [`preprod-v3.json`](off-chain/src/deployments/preprod-v3.json) and [`preprod-v4.json`](off-chain/src/deployments/preprod-v4.json). The v3 wallet was deployed from a stale local build, so its guard missed the latest fixes. The v4 guard let one oracle publish both arm and price the swaps; v5 requires readings made after the arm and adds the protocol fee. `preprod.json` now records the deployed script hashes, and a test (run in CI) fails when a fresh build of this commit differs from them.
 
 ### A depeg, run on preprod
 

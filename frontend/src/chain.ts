@@ -110,7 +110,7 @@ export const clock = (t: number) =>
   new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /**
- * The board as it stood during the depeg we ran on preprod (see preprodRun.ts):
+ * The board as it stood during the depeg I ran on preprod (see preprodRun.ts):
  * USDA at $0.90 on both sources, DJED and USDM at $1. Built from the deployed
  * configuration alone, so it shows without a chain read.
  */

@@ -89,7 +89,7 @@ td.num, th.num { text-align: right; }
       <h2>Coral puts the exit inside the wallet.</h2>
       <ul class="plain">
         <li><b>Two sources must agree</b><span>Charli3- and Orcfax-style feeds, fresh, within 1%</span></li>
-        <li><b>Arm, then wait</b><span>one bad reading cannot trigger a sale</span></li>
+        <li><b>Arm, then wait</b><span>a sale needs a second, newer reading</span></li>
         <li><b>Leave in slices</b><span>part of the balance per window, never all at once</span></li>
         <li><b>Paid in the same transaction</b><span>a healthy stablecoin, at the cautious price</span></li>
       </ul>
@@ -120,7 +120,7 @@ td.num, th.num { text-align: right; }
   <div class="flow">
     <div class="step"><div class="n">1</div><b>Both sources fall below</b><span>Two independent feeds, fresh and within 1% of each other, both put the coin under the owner's line.</span></div>
     <div class="step"><div class="n">2</div><b>Arm</b><span>The guard records the time. Nothing leaves the wallet.</span><div class="who">any keeper</div></div>
-    <div class="step"><div class="n">3</div><b>Wait</b><span>The arm delay passes. A single bad reading cannot sell anything.</span></div>
+    <div class="step"><div class="n">3</div><b>Wait</b><span>The arm delay passes and the oracles publish again. The reading that armed can never sell.</span></div>
     <div class="step act"><div class="n">4</div><b>Swap out in slices</b><span>Up to half the balance per window. The keeper pays a healthy coin to the owner in the same transaction, at the guard's price less 0.5%, rising to 3%.</span><div class="who">any keeper</div></div>
     <div class="step"><div class="n">5</div><b>Disarm</b><span>Both sources back above the line: swaps stop. The owner can withdraw at any time.</span><div class="who">any keeper, or the owner</div></div>
   </div>
@@ -215,7 +215,7 @@ td.num, th.num { text-align: right; }
       </ul>
     </div>
     <div>
-      <h2 style="font-size:34px">What we ship</h2>
+      <h2 style="font-size:34px">What I ship</h2>
       <ul class="plain" style="font-size:20px">
         <li><span><b style="font-size:21px">Open-source Aiken validators</b>the guard, plus demo feeds and coins</span></li>
         <li><span><b style="font-size:21px">TypeScript SDK and keeper bot</b>built on MeshJS</span></li>
@@ -233,7 +233,7 @@ td.num, th.num { text-align: right; }
   <div class="cols">
     <div>
       <div class="stat">0.30% <span style="font-size:32px">a year</span></div>
-      <div class="stat-label">of each guarded balance, collected by the guard in a fee output on chain (roadmap). Keepers are paid separately by the market, through the swap discount.</div>
+      <div class="stat-label">of each guarded balance. The guard already enforces a fee output on chain: in this build, 0.1% of each swap, paid by the keeper from its discount. The yearly charge uses the same output.</div>
       <p class="note" style="font-size:17px">A treasury guarding $1M pays $3,000 a year: less than one rushed exit at a 1% loss.</p>
     </div>
     <div>
@@ -281,7 +281,7 @@ td.num, th.num { text-align: right; }
 <section class="slide">
   <h2>From preprod to mainnet in three steps.</h2>
   <ul class="plain" style="max-width:60ch">
-    <li><b>1. Live oracles</b><span>Read real Charli3 and Orcfax outputs in place of the demo feeds; add the fee output.</span></li>
+    <li><b>1. Live oracles</b><span>Read real Charli3 and Orcfax outputs in place of the demo feeds; collect the yearly fee through the fee output.</span></li>
     <li><b>2. Review and audit</b><span>Contract review with the ContractsLibrary team, then an external audit.</span></li>
     <li><b>3. Two design partners</b><span>Treasuries that hold Cardano stablecoins, guarded on mainnet with small balances first.</span></li>
   </ul>
@@ -293,7 +293,7 @@ td.num, th.num { text-align: right; }
   <h2>The ask</h2>
   <p class="ask">The Cardano Foundation's mainnet support and alwaystrue's technical help, to ship Coral on mainnet with live oracles and two treasury partners.</p>
   <div class="big-line"></div>
-  <p class="lead">Built by team Eddy (UEddy) during the hackathon: three validators with 583 on-chain checks, a devnet end-to-end test that CI runs on each push, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
+  <p class="lead">Built by team Eddy (UEddy) during the hackathon: three validators with 103 on-chain tests (6 of them property-based), a devnet end-to-end test that CI runs on each push, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>github.com/UEddy/Coral</span></div>
 </section>
 

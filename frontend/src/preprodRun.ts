@@ -1,4 +1,4 @@
-// The depeg we ran on preprod on 12 Dec 2026 against the demo wallet (line
+// The depeg I ran on preprod on 12 Dec 2026 against the demo wallet (line
 // $0.97, 1,000 test USDA), with separate operator, keeper and owner keys.
 // Each row is a real transaction.
 

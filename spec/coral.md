@@ -24,6 +24,7 @@ Off-chain mirror: `off-chain/src/coral/*.ts`.
 | Keeper | any wallet, plus the published open-keeper key | arm, disarm and evacuate, only on the terms below |
 | Oracle operators | the feed NFTs | publish prices (Charli3 and Orcfax layouts) |
 | Harbor | the harbor credential (normally the owner's key) | receives the haven coin |
+| Fee recipient | the `fee_to` credential (the operator, in the demo) | receives the protocol fee |
 
 ## Assets
 
@@ -105,6 +106,7 @@ Coral needs exactly these things from the wallet:
 | `tolerance_bps` | how far the two sources may disagree | 100 (1%) |
 | `fill_bps`, `fill_window` | share of the window-start balance that may leave per window | 50% per 10 min |
 | `discount_min_bps`, `discount_max_bps`, `auction_len` | Dutch auction: discount goes linearly from min to max over `auction_len` | 0.5% → 3% over 30 min |
+| `fee_bps`, `fee_to` | protocol fee: the keeper pays `fee_bps` of the haven coin owed to `fee_to`, on top of the harbor payout; at most `discount_min_bps`, 0 for none | 10 (0.1%) to the operator |
 
 The script is also parameterised by the wallet's script credential and wallet
 token name, so a guard serves one wallet only.
@@ -126,6 +128,11 @@ ADA/USD feed (Orcfax publishes CER pairs against ADA).
 
 A reading is **fresh** at the window's upper bound `u` when
 `created ≤ u ≤ created + max_feed_age` and, for Charli3, `u ≤ expiry`.
+
+For an evacuation, the watched coin's readings must meet a stricter test:
+each was created after the arm (`created > armed_at`) and is no older than
+`min(max_feed_age, fill_window)` at `u`. The haven's readings use the plain
+test.
 
 ### Quorum
 
@@ -186,8 +193,11 @@ expiry is re-armed, which restarts the delay and the auction.
 
 1. The entry is armed, `lower ≥ armed_at + arm_delay`, and the arm has not
    expired: `upper ≤ armed_at + arm_delay + 2 × auction_len`.
-2. The watched coin is impaired (`whi = high`) and the haven is healthy
-   (`hlo = low`).
+2. The watched coin is impaired (`whi = high`) on readings all made after
+   the arm and no older than one `fill_window` (see the freshness rules above), and the haven
+   is healthy (`hlo = low`). The readings that armed can never price a swap,
+   so a swap needs a second oracle publish, and one publish prices at most one
+   window.
 3. The only value leaving the wallet is `q > 0` of the watched coin. Lovelace
    and all other assets are unchanged.
 4. **Rate limit.** If `lower ≥ window_start + fill_window`, a new window
@@ -204,12 +214,18 @@ expiry is re-armed, which restarts the delay and the auction.
    It holds at least `owed` of the haven coin, and its inline datum is the
    wallet input's `OutputReference`. The datum tag stops one payout from
    being counted for two wallets in one transaction.
-7. The entry becomes `{armed_at, window_start, window_base, filled}` as
+7. **Protocol fee.** With `fee = floor(owed × fee_bps / 10000) > 0`, some
+   output pays the `fee_to` payment credential at least `fee` of the haven
+   coin, with the same inline datum tag. `fee_to` must differ from `harbor`,
+   so one output cannot count as both.
+8. The entry becomes `{armed_at, window_start, window_base, filled}` as
    computed above.
 
 The keeper keeps the `q` impaired coins and pays the haven coin from its own
-wallet. Its profit is the discount, which is why someone has a reason to run
-the keeper.
+wallet: `owed` to the harbor and `fee` to the protocol. Its profit is the
+discount less the fee, which is why someone has a reason to run the keeper.
+The owner's payout does not change with the fee. Because `fee_bps ≤
+discount_min_bps`, the fee never exceeds the keeper's discount.
 
 ## Open keeper
 
@@ -246,7 +262,9 @@ only has a `mint` handler, so nothing there can ever be spent.
    the guard's conservative price less at most `discount_max_bps`.
 4. Nothing happens on one source's word: arming and evacuating need both
    sources fresh, in agreement and impaired. An evacuation also needs the
-   haven healthy on both of its sources.
+   haven healthy on both of its sources, and readings of the watched coin
+   made after the arm and no older than one `fill_window`: one publish cannot
+   both arm and sell, nor sell for more than one window.
 5. The clock cannot be backdated, and the discount cannot be claimed early
    (both use the window bounds against the keeper). An arm cannot outlive
    `arm_delay + 2 × auction_len`.
@@ -254,9 +272,11 @@ only has a `mint` handler, so nothing there can ever be spent.
 7. Coral cannot be removed from a live wallet; its credential unregisters
    only when the wallet NFT burns in the same transaction.
 8. A deposit brings in only ADA and the watched coins.
+9. Neither the harbor nor the fee recipient is the wallet itself, and the
+   protocol fee is paid by the keeper, never by the owner.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
-(70+ unit tests and property tests), plus six refusals in the devnet
+(103 tests, 6 of them property-based), plus eight refusals in the devnet
 end-to-end test.
 
 ## Threat model
@@ -266,6 +286,10 @@ end-to-end test.
 | A forged or compromised feed | two independent sources must agree and both show impairment | both sources compromised at once |
 | Two "sources" share a feed (for example the same ADA/USD quote) | `config_valid` refuses a config whose two sources share any feed token | two feeds run by the same party; the owner picks the sources |
 | A stale feed during a fast move | `max_feed_age`, Charli3 expiry, freshness at the upper bound | the feeds' own update latency |
+| One oracle publish both arms and feeds the swaps, so the arm delay never forces a second look | a swap's watched-coin readings must be created after `armed_at` | a compromised source that publishes twice |
+| A reading from early in a depeg prices swaps long after a recovery | swap readings may be at most `min(max_feed_age, fill_window)` old: one reading prices at most one window | up to one window's allowance on a reading that is out of date |
+| The harbor or the fee recipient is the wallet's own address, stranding payouts there | `publish` refuses a config whose `harbor` or `fee_to` is the wallet credential | none found |
+| A keeper counts one output as both the payout and the fee | `config_valid` requires `fee_to ≠ harbor`; both outputs carry the wallet input tag | none found |
 | A keeper backdates the arm, or claims a later discount | `armed_at = upper`; discount computed from `lower` | none found |
 | A keeper drains the wallet | rate limit per window; only the impaired coin; payment enforced | a full drain at fair price over several windows during a true depeg is the intended behaviour |
 | A keeper picks validity ranges so two windows fit in one `fill_window` | a new window opens at `upper` and is tested against `lower` | none found |

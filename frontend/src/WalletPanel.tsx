@@ -169,7 +169,20 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
             </tbody>
           </table>
         ) : (
-          <p className="note">{snap ? "Could not read the wallet from preprod. It retries every 30 seconds." : "Reading the wallet from preprod…"}</p>
+          snap ? (
+            <p className="note">Could not read the wallet from preprod. It tries again in 30 seconds.</p>
+          ) : (
+            <div className="skeleton" role="status">
+              <span className="sr-only">Reading the wallet from preprod…</span>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="skeleton-row" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </div>
+          )
         )}
         <p className="note" style={{ marginTop: "1rem" }}>
           Wallet script{" "}
@@ -182,7 +195,14 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
 
       <div className="panel stack">
         <h3>Act as its keeper</h3>
-        {decision ? <p className="next-action">{decisionText(decision, names)}</p> : <p className="note">Checking the feeds…</p>}
+        {decision ? (
+          <p className="next-action">{decisionText(decision, names)}</p>
+        ) : (
+          <div className="skeleton" role="status">
+            <span className="sr-only">Checking the feeds…</span>
+            <div className="skeleton-line" aria-hidden="true" />
+          </div>
+        )}
         <p className="note">
           Anyone can be the keeper. The keeper key is public on purpose: the contract, not the key, decides what a keeper
           may do. A swap needs the coin you pay out in, so most visitors can arm and disarm.

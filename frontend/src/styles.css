@@ -943,3 +943,42 @@ footer ul {
   color: var(--depth);
   font-size: var(--s-1);
 }
+
+/* Loading: the wallet table and the keeper's next step take their final shape
+   while preprod answers, so the panel does not jump when the data lands. */
+.skeleton {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 4rem 1fr 5rem;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--mist);
+}
+.skeleton-row span,
+.skeleton-line {
+  display: block;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--shoal) 0%, var(--mist) 50%, var(--shoal) 100%);
+  background-size: 200% 100%;
+  animation: skeleton-tide 1.6s ease-in-out infinite;
+}
+.skeleton-row span:nth-child(2) {
+  width: 70%;
+}
+.skeleton-line {
+  height: 1.4rem;
+  width: 80%;
+}
+@keyframes skeleton-tide {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

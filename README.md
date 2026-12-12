@@ -2,6 +2,8 @@
 
 # Coral
 
+[![ci](https://github.com/UEddy/Coral/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/UEddy/Coral/actions/workflows/ci.yml)
+
 Automatic depeg protection for Cardano stablecoins.
 
 ![Your stablecoins step aside when they lose their peg.](brand/social-card.png)
@@ -78,7 +80,7 @@ just build    # validators → blueprint → off-chain library → web app
 just test     # Aiken tests, off-chain tests, web app tests, devnet end-to-end
 ```
 
-The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, then arms, waits, evacuates, disarms and withdraws, and checks that five forbidden transactions are refused by the guard.
+The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, then arms, waits, evacuates, disarms and withdraws, and checks that six forbidden transactions are refused: five by the guard, and a deposit of a coin Coral does not watch by the wallet's deposit allow-list. CI runs the same test on a fresh devnet for each push.
 
 ### The web app (preprod)
 
@@ -121,7 +123,7 @@ Three separate test keys play the three roles:
 | Owner: owns the guarded wallet and receives each payout | `541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190` | `addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq` |
 | Keeper: pays the haven coin and fees, co-signs with the public open-keeper key | `2c6d04f8261f78e8a93332b42931e74d910c45190caeb30b5dafb1f6` | `addr_test1qqkx6p8cyc0h369fxvetg2f3uaxezrz9ryx2avcttkhmra364g4hewzyxvpz686khmphcwytjml95csesq0du3k40djqcerlkt` |
 
-An earlier wallet, made before the guard's security fixes, is recorded in [`preprod-v1.json`](off-chain/src/deployments/preprod-v1.json).
+Earlier wallets, made before later guard fixes, are recorded in [`preprod-v1.json`](off-chain/src/deployments/preprod-v1.json) and [`preprod-v2.json`](off-chain/src/deployments/preprod-v2.json).
 
 ### A depeg, run on preprod
 

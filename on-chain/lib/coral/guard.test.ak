@@ -1,0 +1,1336 @@
+//// Adversarial tests for `coral/guard`. Each `fail`/negative test is named
+//// after the threat-model row it covers in `spec/coral.md`.
+
+use aiken/builtin
+use aiken/cbor
+use aiken/collection/list
+use aiken/fuzz
+use aiken/interval
+use cardano/address.{
+  Script, VerificationKey, from_script, from_verification_key,
+}
+use cardano/assets.{Assets}
+use cardano/transaction.{
+  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
+}
+use contracts_library/smart_wallet/types.{WalletDatum} as wallet_types
+use coral/guard
+use coral/oracle.{OrcfaxDatum, OrcfaxRational, OrcfaxStatement}
+use coral/pricing
+use coral/types.{
+  Arm, AssetId, Charli3, Disarm, Evacuate, Feed, GuardAction, GuardConfig,
+  Orcfax, OwnerAction, PriceSource, PricedAsset, Rational, WatchState,
+}
+
+// ------------------------------------------------------------------ fixture
+
+const own_hash = #"c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+
+const wallet_policy =
+  #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+const wallet_token = "coral-wallet"
+
+const owner_key = #"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+
+const open_keeper_key =
+  #"0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"
+
+const harbor_key = #"0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+
+const keeper_key = #"0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+
+const usda_policy = #"11111111111111111111111111111111111111111111111111111111"
+
+const djed_policy = #"12121212121212121212121212121212121212121212121212121212"
+
+const usdm_policy = #"22222222222222222222222222222222222222222222222222222222"
+
+const feed_policy = #"f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"
+
+const tx_id =
+  #"0000000000000000000000000000000000000000000000000000000000000000"
+
+const other_tx_id =
+  #"9999999999999999999999999999999999999999999999999999999999999999"
+
+/// "Now" for every scenario: a time in 2027, in ms.
+const now = 1_800_000_000_000
+
+const minute = 60_000
+
+const hour = 3_600_000
+
+const usda = AssetId { policy: usda_policy, name: "USDA" }
+
+const djed = AssetId { policy: djed_policy, name: "DJED" }
+
+const usdm = AssetId { policy: usdm_policy, name: "USDM" }
+
+fn feed(name: ByteArray, layout) -> Feed {
+  Feed { token: AssetId { policy: feed_policy, name }, layout }
+}
+
+fn sources(prefix: ByteArray, feed_id: ByteArray) -> List<PriceSource> {
+  [
+    PriceSource {
+      primary: feed(
+        builtin.append_bytearray(prefix, "-A"),
+        Charli3 { entry: 0 },
+      ),
+      quote: None,
+    },
+    PriceSource {
+      primary: feed(builtin.append_bytearray(prefix, "-B"), Orcfax { feed_id }),
+      quote: None,
+    },
+  ]
+}
+
+fn watched(asset: AssetId, prefix: ByteArray, feed_id: ByteArray) -> PricedAsset {
+  PricedAsset {
+    asset,
+    scale: 1_000_000,
+    sources: sources(prefix, feed_id),
+    threshold: Rational(97, 100),
+  }
+}
+
+const config =
+  GuardConfig {
+    owner: VerificationKey(owner_key),
+    harbor: VerificationKey(harbor_key),
+    watched: [
+      watched(usda, "USDA", "CER/USDA-USD/3"),
+      watched(djed, "DJED", "CER/DJED-USD/3"),
+    ],
+    havens: [
+      PricedAsset {
+        asset: usdm,
+        scale: 1_000_000,
+        sources: sources("USDM", "CER/USDM-USD/3"),
+        threshold: Rational(99, 100),
+      },
+    ],
+    arm_delay: 10 * minute,
+    max_validity: 5 * minute,
+    max_feed_age: hour,
+    tolerance_bps: 200,
+    fill_bps: 2_500,
+    fill_window: hour,
+    discount_min_bps: 50,
+    discount_max_bps: 500,
+    auction_len: hour,
+  }
+
+// Prices are in thousandths of a USD.
+
+fn charli3_datum(price_milli: Int, created: Int, expiry: Int) -> Data {
+  builtin.constr_data(
+    0,
+    [
+      builtin.constr_data(
+        2,
+        [
+          builtin.map_data(
+            [
+              Pair(builtin.i_data(0), builtin.i_data(price_milli)),
+              Pair(builtin.i_data(1), builtin.i_data(created)),
+              Pair(builtin.i_data(2), builtin.i_data(expiry)),
+              Pair(builtin.i_data(3), builtin.i_data(3)),
+            ],
+          ),
+        ],
+      ),
+    ],
+  )
+}
+
+fn orcfax_datum(feed_id: ByteArray, price_milli: Int, created: Int) -> Data {
+  let d: Data = OrcfaxDatum {
+    statement: OrcfaxStatement {
+      feed_id,
+      created_at: created,
+      body: OrcfaxRational { num: price_milli, denom: 1000 },
+    },
+    context: builtin.constr_data(0, []),
+  }
+  d
+}
+
+fn feed_input(name: ByteArray, ix: Int, datum: Data) -> Input {
+  Input {
+    output_reference: OutputReference {
+      transaction_id: other_tx_id,
+      output_index: ix,
+    },
+    output: Output {
+      address: from_verification_key(
+        #"aa00aa00aa00aa00aa00aa00aa00aa00aa00aa00aa00aa00aa00aa00",
+      ),
+      value: assets.merge(
+        assets.from_lovelace(2_000_000),
+        assets.from_asset(feed_policy, name, 1),
+      ),
+      datum: InlineDatum(datum),
+      reference_script: None,
+    },
+  }
+}
+
+/// Both sources of a coin, at the given prices (milli-USD), created 1 minute
+/// before `now`.
+fn feeds_for(
+  prefix: ByteArray,
+  feed_id: ByteArray,
+  a: Int,
+  b: Int,
+  ix: Int,
+) -> List<Input> {
+  [
+    feed_input(
+      builtin.append_bytearray(prefix, "-A"),
+      ix,
+      charli3_datum(a, now - minute, now + hour),
+    ),
+    feed_input(
+      builtin.append_bytearray(prefix, "-B"),
+      ix + 1,
+      orcfax_datum(feed_id, b, now - minute),
+    ),
+  ]
+}
+
+fn usda_feeds(a: Int, b: Int) -> List<Input> {
+  feeds_for("USDA", "CER/USDA-USD/3", a, b, 0)
+}
+
+fn usdm_feeds(a: Int, b: Int) -> List<Input> {
+  feeds_for("USDM", "CER/USDM-USD/3", a, b, 10)
+}
+
+fn djed_feeds(a: Int, b: Int) -> List<Input> {
+  feeds_for("DJED", "CER/DJED-USD/3", a, b, 20)
+}
+
+const idle = guard.idle
+
+fn armed(at: Int) -> WatchState {
+  WatchState { ..idle, armed_at: at }
+}
+
+fn state_data(s: List<WatchState>) -> Data {
+  let d: Data = s
+  d
+}
+
+fn nft() -> Assets {
+  assets.from_asset(wallet_policy, wallet_token, 1)
+}
+
+const wallet_ref = OutputReference { transaction_id: tx_id, output_index: 0 }
+
+fn wallet_out(value: Assets, state: List<WatchState>) -> Output {
+  Output {
+    address: from_script(wallet_policy),
+    value: assets.merge(value, nft()),
+    datum: InlineDatum(
+      WalletDatum {
+        spenders: [Pair(own_hash, state_data(state))],
+        depositors: [],
+      },
+    ),
+    reference_script: None,
+  }
+}
+
+/// 1000 USDA, 400 DJED and 5 ADA in the wallet.
+fn holdings() -> Assets {
+  assets.from_lovelace(5_000_000)
+    |> assets.add(usda_policy, "USDA", 1_000_000_000)
+    |> assets.add(djed_policy, "DJED", 400_000_000)
+}
+
+fn keeper_input() -> Input {
+  Input {
+    output_reference: OutputReference {
+      transaction_id: other_tx_id,
+      output_index: 99,
+    },
+    output: Output {
+      address: from_verification_key(keeper_key),
+      value: assets.from_lovelace(50_000_000)
+        |> assets.add(usdm_policy, "USDM", 10_000_000_000),
+      datum: NoDatum,
+      reference_script: None,
+    },
+  }
+}
+
+fn harbor_out(usdm_amount: Int) -> Output {
+  Output {
+    address: from_verification_key(harbor_key),
+    value: assets.from_lovelace(1_500_000)
+      |> assets.add(usdm_policy, "USDM", usdm_amount),
+    datum: InlineDatum(wallet_ref),
+    reference_script: None,
+  }
+}
+
+/// A transaction moving the wallet from `before` (holdings) to
+/// `after_value`, with Coral's state going `current` -> `next`.
+fn tx(
+  after_value: Assets,
+  current: List<WatchState>,
+  next: List<WatchState>,
+  extra_outputs: List<Output>,
+  refs: List<Input>,
+  lower: Int,
+  upper: Int,
+) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: wallet_ref,
+        output: wallet_out(holdings(), current),
+      },
+      keeper_input(),
+    ],
+    outputs: list.concat([wallet_out(after_value, next)], extra_outputs),
+    reference_inputs: refs,
+    validity_range: interval.between(lower, upper),
+    extra_signatories: [open_keeper_key],
+  }
+}
+
+fn run(action: GuardAction, t: Transaction) -> Bool {
+  guard.validate(
+    config,
+    Script(wallet_policy),
+    wallet_token,
+    own_hash,
+    action,
+    t,
+  )
+}
+
+// ================================================================== Arm
+
+fn arm_tx(a: Int, b: Int, next0: WatchState) -> Transaction {
+  tx(
+    holdings(),
+    [idle, idle],
+    [next0, idle],
+    [],
+    usda_feeds(a, b),
+    now - minute,
+    now + minute,
+  )
+}
+
+test arm_when_both_sources_impaired() {
+  run(Arm(0), arm_tx(950, 955, armed(now + minute)))
+}
+
+test arm_at_exact_threshold() {
+  run(Arm(0), arm_tx(970, 970, armed(now + minute)))
+}
+
+test arm_rejects_one_source_above_line() fail {
+  // 0.965 vs 0.975: they agree within 2%, but one is above the 0.97 line.
+  run(Arm(0), arm_tx(965, 975, armed(now + minute)))
+}
+
+test arm_rejects_disagreeing_sources() fail {
+  // A forged or broken source (0.50) cannot arm alone.
+  run(Arm(0), arm_tx(500, 960, armed(now + minute)))
+}
+
+test arm_rejects_stale_source_a() fail {
+  let refs = [
+    feed_input("USDA-A", 0, charli3_datum(950, now - 2 * hour, now + hour)),
+    feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", 950, now - minute)),
+  ]
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      refs,
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_stale_source_b() fail {
+  let refs = [
+    feed_input("USDA-A", 0, charli3_datum(950, now - minute, now + hour)),
+    feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", 950, now - 2 * hour)),
+  ]
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      refs,
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_expired_charli3_feed() fail {
+  let refs = [
+    feed_input("USDA-A", 0, charli3_datum(950, now - minute, now)),
+    feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", 950, now - minute)),
+  ]
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      refs,
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_feed_from_the_future() fail {
+  let refs = [
+    feed_input("USDA-A", 0, charli3_datum(950, now + 2 * minute, now + hour)),
+    feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", 950, now - minute)),
+  ]
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      refs,
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_missing_source() fail {
+  let refs = [
+    feed_input("USDA-A", 0, charli3_datum(950, now - minute, now + hour)),
+  ]
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      refs,
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_unauthenticated_feed() fail {
+  // Right datum, wrong token: anyone can create such a UTxO.
+  let fake = Input {
+    output_reference: OutputReference {
+      transaction_id: other_tx_id,
+      output_index: 7,
+    },
+    output: Output {
+      address: from_verification_key(keeper_key),
+      value: assets.from_asset(
+        #"dead00000000000000000000000000000000000000000000000000ff",
+        "USDA-B",
+        1,
+      ),
+      datum: InlineDatum(orcfax_datum("CER/USDA-USD/3", 950, now - minute)),
+      reference_script: None,
+    },
+  }
+  let refs = [
+    feed_input("USDA-A", 0, charli3_datum(950, now - minute, now + hour)),
+    fake,
+  ]
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      refs,
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_wrong_orcfax_feed_id() fail {
+  let refs = [
+    feed_input("USDA-A", 0, charli3_datum(950, now - minute, now + hour)),
+    feed_input("USDA-B", 1, orcfax_datum("CER/ADA-USD/3", 950, now - minute)),
+  ]
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      refs,
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_when_already_armed() {
+  !run(
+    Arm(0),
+    tx(
+      holdings(),
+      [armed(now - hour), idle],
+      [armed(now + minute), idle],
+      [],
+      usda_feeds(950, 950),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_backdated_clock() {
+  // Recording the lower bound would let a keeper skip part of the delay.
+  !run(Arm(0), arm_tx(950, 950, armed(now - minute)))
+}
+
+test arm_rejects_far_future_clock() {
+  // Recording a later time than the upper bound is also refused.
+  !run(Arm(0), arm_tx(950, 950, armed(now + hour)))
+}
+
+test arm_rejects_wide_validity_window() fail {
+  // A 2-hour window would let an armer push the clock far into the future.
+  run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + 2 * hour), idle],
+      [],
+      usda_feeds(950, 950),
+      now - minute,
+      now + 2 * hour,
+    ),
+  )
+}
+
+test arm_rejects_any_outflow() {
+  let after = assets.add(holdings(), "", "", -1)
+  !run(
+    Arm(0),
+    tx(
+      after,
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      usda_feeds(950, 950),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_touching_another_coin_state() {
+  !run(
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), armed(now + minute)],
+      [],
+      usda_feeds(950, 950),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_second_coin_independently() {
+  run(
+    Arm(1),
+    tx(
+      holdings(),
+      [idle, idle],
+      [idle, armed(now + minute)],
+      [],
+      djed_feeds(900, 905),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+// ================================================================== Disarm
+
+fn disarm_tx(
+  a: Int,
+  b: Int,
+  current0: WatchState,
+  next0: WatchState,
+) -> Transaction {
+  tx(
+    holdings(),
+    [current0, idle],
+    [next0, idle],
+    [],
+    usda_feeds(a, b),
+    now - minute,
+    now + minute,
+  )
+}
+
+test disarm_when_both_sources_recover() {
+  run(Disarm(0), disarm_tx(998, 1001, armed(now - hour), idle))
+}
+
+test disarm_rejects_while_impaired() {
+  !run(Disarm(0), disarm_tx(950, 950, armed(now - hour), idle))
+}
+
+test disarm_rejects_single_source_recovery() {
+  // One source back above the line is not enough to stop the clock.
+  !run(Disarm(0), disarm_tx(965, 975, armed(now - hour), idle))
+}
+
+test disarm_rejects_when_not_armed() {
+  !run(Disarm(0), disarm_tx(1000, 1000, idle, idle))
+}
+
+// ================================================================== Evacuate
+
+/// Armed long enough ago that the auction has just started at `now`.
+const arm_time = now - 10 * minute
+
+/// 100 USDA at 0.95 (higher source), USDM at 1.000 (lower source), 0.5%
+/// discount at auction start: owed = 100 * 0.95 * 0.995 = 94.525 USDM.
+const owed_at_start = 94_525_000
+
+fn evac_after(q: Int) -> Assets {
+  assets.add(holdings(), usda_policy, "USDA", -q)
+}
+
+fn evac_next(q: Int, start: Int, base: Int) -> List<WatchState> {
+  [
+    WatchState {
+      armed_at: arm_time,
+      window_start: start,
+      window_base: base,
+      filled: q,
+    },
+    idle,
+  ]
+}
+
+fn evac_tx(
+  q: Int,
+  paid: Int,
+  usda_a: Int,
+  usda_b: Int,
+  usdm_a: Int,
+  usdm_b: Int,
+) -> Transaction {
+  tx(
+    evac_after(q),
+    [armed(arm_time), idle],
+    evac_next(q, now, 1_000_000_000),
+    [harbor_out(paid)],
+    list.concat(usda_feeds(usda_a, usda_b), usdm_feeds(usdm_a, usdm_b)),
+    now,
+    now + minute,
+  )
+}
+
+fn evac(t: Transaction) -> Bool {
+  run(Evacuate { watch_ix: 0, haven_ix: 0, harbor_out_ix: 1 }, t)
+}
+
+test evacuate_pays_harbor_at_auction_start() {
+  evac(evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002))
+}
+
+test evacuate_rejects_underpaying_by_one_unit() {
+  !evac(evac_tx(100_000_000, owed_at_start - 1, 940, 950, 1000, 1002))
+}
+
+test evacuate_prices_conservatively() {
+  // Paying at the lower USDA price (0.94) would underpay the owner.
+  let at_low_price = 93_530_000
+  !evac(evac_tx(100_000_000, at_low_price, 940, 950, 1000, 1002))
+}
+
+test evacuate_discount_rises_with_time() {
+  // Half-way through the auction the discount is 2.75%: 100*0.95*0.9725.
+  let later = now + 30 * minute
+  let t = Transaction {
+    ..evac_tx(100_000_000, 92_387_500, 940, 950, 1000, 1002),
+    validity_range: interval.between(later, later + minute),
+    reference_inputs: list.concat(
+      feeds_for("USDA", "CER/USDA-USD/3", 940, 950, 0)
+        |> list.map(fn(i) { i }),
+      usdm_feeds(1000, 1002),
+    ),
+  }
+  // Feeds were created at now - 1 min, still fresh 31 min later.
+  run(
+    Evacuate { watch_ix: 0, haven_ix: 0, harbor_out_ix: 1 },
+    Transaction {
+      ..t,
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, later, 1_000_000_000),
+        ),
+        harbor_out(92_387_500),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_claiming_a_later_discount() {
+  // At `now` the discount is 0.5%; paying the 2.75% amount is refused.
+  !evac(evac_tx(100_000_000, 92_387_500, 940, 950, 1000, 1002))
+}
+
+test evacuate_rejects_before_arm_delay() fail {
+  let t = tx(
+    evac_after(100_000_000),
+    [armed(now - 5 * minute), idle],
+    [
+      WatchState {
+        armed_at: now - 5 * minute,
+        window_start: now,
+        window_base: 1_000_000_000,
+        filled: 100_000_000,
+      },
+      idle,
+    ],
+    [harbor_out(owed_at_start)],
+    list.concat(usda_feeds(940, 950), usdm_feeds(1000, 1002)),
+    now,
+    now + minute,
+  )
+  evac(t)
+}
+
+test evacuate_rejects_when_not_armed() fail {
+  let t = tx(
+    evac_after(100_000_000),
+    [idle, idle],
+    evac_next(100_000_000, now, 1_000_000_000),
+    [harbor_out(owed_at_start)],
+    list.concat(usda_feeds(940, 950), usdm_feeds(1000, 1002)),
+    now,
+    now + minute,
+  )
+  evac(t)
+}
+
+test evacuate_rejects_after_recovery() {
+  // Armed, but the coin is back above the line: no fire sale.
+  !evac(evac_tx(100_000_000, 99_500_000, 990, 995, 1000, 1002))
+}
+
+test evacuate_rejects_impaired_haven() {
+  !evac(evac_tx(100_000_000, owed_at_start * 2, 940, 950, 960, 965))
+}
+
+test evacuate_rejects_stale_haven_feed() fail {
+  let refs = list.concat(
+    usda_feeds(940, 950),
+    [
+      feed_input("USDM-A", 10, charli3_datum(1000, now - 2 * hour, now + hour)),
+      feed_input(
+        "USDM-B",
+        11,
+        orcfax_datum("CER/USDM-USD/3", 1000, now - minute),
+      ),
+    ],
+  )
+  evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      reference_inputs: refs,
+    },
+  )
+}
+
+test evacuate_rejects_wrong_harbor() {
+  let thief = Output {
+    ..harbor_out(owed_at_start),
+    address: from_verification_key(keeper_key),
+  }
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, now, 1_000_000_000),
+        ),
+        thief,
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_untagged_harbor_payment() {
+  let untagged = Output { ..harbor_out(owed_at_start), datum: NoDatum }
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, now, 1_000_000_000),
+        ),
+        untagged,
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_payment_tagged_for_another_wallet() {
+  // Double satisfaction: one payout tagged for a different wallet input.
+  let other = Output {
+    ..harbor_out(owed_at_start),
+    datum: InlineDatum(
+      OutputReference { transaction_id: tx_id, output_index: 1 },
+    ),
+  }
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, now, 1_000_000_000),
+        ),
+        other,
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_payment_in_the_impaired_coin() {
+  let junk = Output {
+    ..harbor_out(0),
+    value: assets.from_lovelace(1_500_000)
+      |> assets.add(usda_policy, "USDA", 100_000_000),
+  }
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, now, 1_000_000_000),
+        ),
+        junk,
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_a_second_coin_leaking() fail {
+  let after = evac_after(100_000_000) |> assets.add(djed_policy, "DJED", -1)
+  evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(after, evac_next(100_000_000, now, 1_000_000_000)),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_draining_lovelace() fail {
+  // Fees, deposits and donations must come from the keeper, never the wallet.
+  let after = evac_after(100_000_000) |> assets.add("", "", -200_000)
+  evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(after, evac_next(100_000_000, now, 1_000_000_000)),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_moving_the_haven_coin_out() fail {
+  // Evacuating a coin the config does not watch (the haven itself).
+  run(
+    Evacuate { watch_ix: 0, haven_ix: 0, harbor_out_ix: 1 },
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          holdings() |> assets.add(usdm_policy, "USDM", 0),
+          evac_next(100_000_000, now, 1_000_000_000),
+        ),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+test evacuate_up_to_the_rate_limit() {
+  // 25% of the 1000 USDA window base = 250 USDA.
+  let owed = pricing.required_payout(
+    250_000_000,
+    Rational(950, 1000),
+    1_000_000,
+    Rational(1000, 1000),
+    1_000_000,
+    50,
+  )
+  evac(
+    Transaction {
+      ..evac_tx(250_000_000, owed, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(250_000_000),
+          evac_next(250_000_000, now, 1_000_000_000),
+        ),
+        harbor_out(owed),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_exceeding_the_rate_limit() {
+  let q = 250_000_001
+  let owed = pricing.required_payout(
+    q,
+    Rational(950, 1000),
+    1_000_000,
+    Rational(1000, 1000),
+    1_000_000,
+    50,
+  )
+  !evac(
+    Transaction {
+      ..evac_tx(q, owed, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(evac_after(q), evac_next(q, now, 1_000_000_000)),
+        harbor_out(owed),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_exceeding_the_limit_across_fills() {
+  // 200 already filled in this window; another 100 would make 300 > 250.
+  let current = [
+    WatchState {
+      armed_at: arm_time,
+      window_start: now - minute,
+      window_base: 1_000_000_000,
+      filled: 200_000_000,
+    },
+    idle,
+  ]
+  let next = [
+    WatchState {
+      armed_at: arm_time,
+      window_start: now - minute,
+      window_base: 1_000_000_000,
+      filled: 300_000_000,
+    },
+    idle,
+  ]
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      inputs: [
+        Input {
+          output_reference: wallet_ref,
+          output: wallet_out(holdings(), current),
+        },
+        keeper_input(),
+      ],
+      outputs: [
+        wallet_out(evac_after(100_000_000), next),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+test evacuate_new_window_resets_the_limit() {
+  // The last window opened over an hour ago: a fresh 25% is available,
+  // measured against the balance now.
+  let current = [
+    WatchState {
+      armed_at: arm_time,
+      window_start: now - 2 * hour,
+      window_base: 4_000_000_000,
+      filled: 1_000_000_000,
+    },
+    idle,
+  ]
+  let next = [
+    WatchState {
+      armed_at: arm_time,
+      window_start: now,
+      window_base: 1_000_000_000,
+      filled: 100_000_000,
+    },
+    idle,
+  ]
+  evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      inputs: [
+        Input {
+          output_reference: wallet_ref,
+          output: wallet_out(holdings(), current),
+        },
+        keeper_input(),
+      ],
+      outputs: [
+        wallet_out(evac_after(100_000_000), next),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_not_recording_the_fill() {
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(evac_after(100_000_000), [armed(arm_time), idle]),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_inflating_the_window_base() {
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, now, 9_000_000_000),
+        ),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+test evacuate_rejects_disarming_itself() {
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          [
+            WatchState {
+              armed_at: 0,
+              window_start: now,
+              window_base: 1_000_000_000,
+              filled: 100_000_000,
+            },
+            idle,
+          ],
+        ),
+        harbor_out(owed_at_start),
+      ],
+    },
+  )
+}
+
+// ================================================================== Owner
+
+test owner_may_spend_anything() {
+  let t = Transaction {
+    ..tx(
+      assets.from_lovelace(2_000_000),
+      [armed(arm_time), idle],
+      [idle, idle],
+      [],
+      [],
+      now,
+      now + minute,
+    ),
+    extra_signatories: [owner_key, open_keeper_key],
+  }
+  run(OwnerAction, t)
+}
+
+test open_keeper_key_cannot_act_as_owner() {
+  // The published open-keeper key meets the wallet's signature floor, but
+  // not Coral's owner check.
+  let t = tx(
+    assets.from_lovelace(2_000_000),
+    [idle, idle],
+    [idle, idle],
+    [],
+    [],
+    now,
+    now + minute,
+  )
+  !run(OwnerAction, t)
+}
+
+test owner_rejects_malformed_state() {
+  let t = Transaction {
+    ..tx(holdings(), [idle, idle], [idle], [], [], now, now + minute),
+    extra_signatories: [owner_key],
+  }
+  !run(OwnerAction, t)
+}
+
+// ================================================================== Config
+
+test config_is_valid() {
+  guard.config_valid(config)
+}
+
+test config_rejects_a_single_source() {
+  let w = PricedAsset {
+    ..watched(usda, "USDA", "CER/USDA-USD/3"),
+    sources: [
+      PriceSource { primary: feed("USDA-A", Charli3 { entry: 0 }), quote: None },
+    ],
+  }
+  !guard.config_valid(GuardConfig { ..config, watched: [w] })
+}
+
+test config_rejects_a_coin_as_its_own_haven() {
+  !guard.config_valid(
+    GuardConfig { ..config, havens: [watched(usda, "USDA", "CER/USDA-USD/3")] },
+  )
+}
+
+test config_rejects_full_discount() {
+  !guard.config_valid(GuardConfig { ..config, discount_max_bps: 10_000 })
+}
+
+test initial_state_must_be_idle() {
+  and {
+    guard.initial_state_valid(config, state_data([idle, idle])),
+    !guard.initial_state_valid(config, state_data([idle])),
+    !guard.initial_state_valid(config, state_data([armed(1), idle])),
+  }
+}
+
+// ================================================================== Decoders
+
+test orcfax_decodes_a_real_fact_statement() {
+  // Example datum published in the Orcfax consumer docs
+  // (docs.orcfax.io/consume): feed CER/CBLP-ADA/3, 54301 / 1250000000.
+  expect Some(datum) = cbor.deserialise(
+    #"d8799fd8799f4e4345522f43424c502d4144412f331b0000019bf6f0a165d8799f19d41d1a4a817c80ffffd8799f581c3c12f6735ef87655c5b27bced3f828d857d0a27fd20f2cda18ebf2fbffff",
+  )
+  let reading = oracle.decode_orcfax(datum, "CER/CBLP-ADA/3")
+  and {
+    reading.price == Rational(54301, 1250000000),
+    reading.created == 1769374523749,
+    reading.expiry == None,
+  }
+}
+
+test charli3_decodes_precision_and_times() {
+  let reading = oracle.decode_charli3(charli3_datum(1234, 10, 20), 0)
+  reading.price == Rational(1234, 1000) && reading.created == 10 && reading.expiry == Some(
+    20,
+  )
+}
+
+test charli3_skips_shared_data_to_pick_entries() {
+  let d = builtin.constr_data(
+    0,
+    [
+      builtin.constr_data(0, [builtin.map_data([])]),
+      builtin.constr_data(
+        2,
+        [
+          builtin.map_data(
+            [
+              Pair(builtin.i_data(0), builtin.i_data(1)),
+              Pair(builtin.i_data(1), builtin.i_data(1)),
+              Pair(builtin.i_data(2), builtin.i_data(2)),
+            ],
+          ),
+        ],
+      ),
+      builtin.constr_data(
+        2,
+        [
+          builtin.map_data(
+            [
+              Pair(builtin.i_data(0), builtin.i_data(7)),
+              Pair(builtin.i_data(1), builtin.i_data(1)),
+              Pair(builtin.i_data(2), builtin.i_data(2)),
+            ],
+          ),
+        ],
+      ),
+    ],
+  )
+  oracle.decode_charli3(d, 1).price == Rational(7, 1)
+}
+
+test quote_feed_composes_coin_ada_with_ada_usd() {
+  // COIN/ADA = 2.5 (Orcfax-style), ADA/USD = 0.40 (Charli3): COIN = $1.00.
+  let source = PriceSource {
+    primary: feed("COIN-ADA", Orcfax { feed_id: "CER/COIN-ADA/3" }),
+    quote: Some(feed("ADA-USD", Charli3 { entry: 0 })),
+  }
+  let t = Transaction {
+    ..placeholder,
+    reference_inputs: [
+      feed_input(
+        "COIN-ADA",
+        0,
+        orcfax_datum("CER/COIN-ADA/3", 2500, now - minute),
+      ),
+      feed_input("ADA-USD", 1, charli3_datum(400, now - minute, now + hour)),
+    ],
+  }
+  let p = oracle.source_price(t, source, now, hour)
+  pricing.lte(p, Rational(1, 1)) && pricing.lte(Rational(1, 1), p)
+}
+
+test quote_feed_must_also_be_fresh() fail {
+  let source = PriceSource {
+    primary: feed("COIN-ADA", Orcfax { feed_id: "CER/COIN-ADA/3" }),
+    quote: Some(feed("ADA-USD", Charli3 { entry: 0 })),
+  }
+  let t = Transaction {
+    ..placeholder,
+    reference_inputs: [
+      feed_input(
+        "COIN-ADA",
+        0,
+        orcfax_datum("CER/COIN-ADA/3", 2500, now - minute),
+      ),
+      feed_input("ADA-USD", 1, charli3_datum(400, now - 3 * hour, now + hour)),
+    ],
+  }
+  pricing.is_valid(oracle.source_price(t, source, now, hour))
+}
+
+// ================================================================== Properties
+
+fn price_fuzzer() -> Fuzzer<Rational> {
+  fuzz.map2(
+    fuzz.int_between(1, 5_000_000),
+    fuzz.int_between(1, 5_000_000),
+    Rational,
+  )
+}
+
+test prop_payout_never_underpays(
+  x via fuzz.tuple4(
+    fuzz.int_between(1, 1_000_000_000_000),
+    price_fuzzer(),
+    price_fuzzer(),
+    fuzz.int_between(0, 9_999),
+  ),
+) {
+  let (q, p_impaired, p_haven, d) = x
+  let paid = pricing.required_payout(
+    q,
+    p_impaired,
+    1_000_000,
+    p_haven,
+    1_000_000,
+    d,
+  )
+  // value received at the haven price >= value owed, exactly, in integers.
+  paid * p_haven.num * p_impaired.den * 10_000 >= q * p_impaired.num * p_haven.den * (
+    10_000 - d
+  )
+}
+
+test prop_payout_is_tight(
+  x via fuzz.tuple4(
+    fuzz.int_between(1, 1_000_000_000_000),
+    price_fuzzer(),
+    price_fuzzer(),
+    fuzz.int_between(0, 9_999),
+  ),
+) {
+  // One unit less would underpay (or the payout is already 0).
+  let (q, p_impaired, p_haven, d) = x
+  let paid = pricing.required_payout(
+    q,
+    p_impaired,
+    1_000_000,
+    p_haven,
+    1_000_000,
+    d,
+  )
+  paid == 0 || ( paid - 1 ) * p_haven.num * p_impaired.den * 10_000 < q * p_impaired.num * p_haven.den * (
+    10_000 - d
+  )
+}
+
+test prop_discount_stays_in_bounds(
+  x via fuzz.tuple3(
+    fuzz.int_between(-10_000_000, 100_000_000),
+    fuzz.int_between(0, 4_000),
+    fuzz.int_between(0, 5_000),
+  ),
+) {
+  let (elapsed, lo, extra) = x
+  let d = pricing.discount_bps(elapsed, hour, lo, lo + extra)
+  d >= lo && d <= lo + extra
+}
+
+test prop_discount_is_monotone(
+  x via fuzz.tuple(
+    fuzz.int_between(0, 10_000_000),
+    fuzz.int_between(0, 10_000_000),
+  ),
+) {
+  let (a, b) = x
+  let t1 = if a <= b {
+    a
+  } else {
+    b
+  }
+  let t2 = if a <= b {
+    b
+  } else {
+    a
+  }
+  pricing.discount_bps(t1, hour, 50, 500) <= pricing.discount_bps(
+    t2,
+    hour,
+    50,
+    500,
+  )
+}

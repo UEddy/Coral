@@ -1,0 +1,174 @@
+//// Reading prices from oracle feed UTxOs supplied as reference inputs.
+////
+//// A feed is authenticated by the token it carries (an oracle NFT): the
+//// datum of the reference input holding `feed.token` is decoded with the
+//// feed's layout. Two real layouts are supported: the Charli3 datum
+//// standard and Orcfax CER fact statements.
+
+use aiken/builtin
+use aiken/collection/list
+use aiken/collection/pairs
+use cardano/assets
+use cardano/transaction.{InlineDatum, Input, Transaction}
+use coral/pricing
+use coral/types.{Charli3, Feed, Orcfax, PriceSource, PricedAsset, Rational}
+
+/// A decoded observation: a price (USD or quote units per whole base token),
+/// when it was created and, if the feed says so, when it expires (POSIX ms).
+pub type Reading {
+  price: Rational,
+  created: Int,
+  expiry: Option<Int>,
+}
+
+// -------------------------------------------------------------- Orcfax
+
+pub type OrcfaxRational {
+  num: Int,
+  denom: Int,
+}
+
+pub type OrcfaxStatement {
+  feed_id: ByteArray,
+  created_at: Int,
+  body: OrcfaxRational,
+}
+
+pub type OrcfaxDatum {
+  statement: OrcfaxStatement,
+  context: Data,
+}
+
+/// Decode an Orcfax CER fact statement; the statement's `feed_id` must match.
+pub fn decode_orcfax(datum: Data, feed_id: ByteArray) -> Reading {
+  expect d: OrcfaxDatum = datum
+  expect d.statement.feed_id == feed_id
+  expect d.statement.body.denom > 0
+  Reading {
+    price: Rational(d.statement.body.num, d.statement.body.denom),
+    created: d.statement.created_at,
+    expiry: None,
+  }
+}
+
+// -------------------------------------------------------------- Charli3
+
+/// Decode entry `entry` of a Charli3-standard datum. Price is
+/// `price_map[0] / 10^price_map[3]` (precision defaults to 0); created is
+/// `price_map[1]` and expiry `price_map[2]` (both required here).
+pub fn decode_charli3(datum: Data, entry: Int) -> Reading {
+  let outer = builtin.un_constr_data(datum)
+  expect builtin.fst_pair(outer) == 0
+  let price_entries = list.filter(
+    builtin.snd_pair(outer),
+    fn(item) { builtin.fst_pair(builtin.un_constr_data(item)) == 2 },
+  )
+  expect Some(selected) = list.at(price_entries, entry)
+  expect [raw_map] = builtin.snd_pair(builtin.un_constr_data(selected))
+  let price_map = builtin.un_map_data(raw_map)
+  let get = fn(key: Int) -> Option<Int> {
+    pairs.get_first(price_map, builtin.i_data(key))
+      |> option_map_int
+  }
+  expect Some(price) = get(0)
+  expect Some(created) = get(1)
+  expect Some(expiry) = get(2)
+  let precision = when get(3) is {
+    Some(p) -> p
+    None -> 0
+  }
+  expect price >= 0 && precision >= 0 && precision <= 18
+  Reading {
+    price: Rational(price, pow10(precision)),
+    created,
+    expiry: Some(expiry),
+  }
+}
+
+fn option_map_int(value: Option<Data>) -> Option<Int> {
+  when value is {
+    Some(d) -> Some(builtin.un_i_data(d))
+    None -> None
+  }
+}
+
+fn pow10(n: Int) -> Int {
+  if n <= 0 {
+    1
+  } else {
+    10 * pow10(n - 1)
+  }
+}
+
+// -------------------------------------------------------------- lookup
+
+/// The datum of the reference input that carries the feed's token. Fails if
+/// there is none, so a missing feed can never read as a price.
+pub fn feed_datum(self: Transaction, feed: Feed) -> Data {
+  expect Some(input) = list.find(
+    self.reference_inputs,
+    fn(i: Input) {
+      assets.quantity_of(i.output.value, feed.token.policy, feed.token.name) > 0
+    },
+  )
+  expect InlineDatum(datum) = input.output.datum
+  datum
+}
+
+pub fn read_feed(self: Transaction, feed: Feed) -> Reading {
+  let datum = feed_datum(self, feed)
+  when feed.layout is {
+    Charli3 { entry } -> decode_charli3(datum, entry)
+    Orcfax { feed_id } -> decode_orcfax(datum, feed_id)
+  }
+}
+
+/// A reading is fresh at `upper` (the transaction's upper validity bound,
+/// the latest moment it can be valid) when it is at most `max_age` old
+/// then, was not created after it, and has not expired.
+pub fn is_fresh(reading: Reading, upper: Int, max_age: Int) -> Bool {
+  and {
+    reading.created <= upper,
+    reading.created + max_age >= upper,
+    when reading.expiry is {
+      Some(e) -> upper <= e
+      None -> True
+    },
+  }
+}
+
+/// One source's USD price, failing unless every feed in it is fresh.
+pub fn source_price(
+  self: Transaction,
+  source: PriceSource,
+  upper: Int,
+  max_age: Int,
+) -> Rational {
+  let primary = read_feed(self, source.primary)
+  expect is_fresh(primary, upper, max_age)
+  when source.quote is {
+    None -> primary.price
+    Some(quote_feed) -> {
+      let quote = read_feed(self, quote_feed)
+      expect is_fresh(quote, upper, max_age)
+      pricing.mul(primary.price, quote.price)
+    }
+  }
+}
+
+/// The asset's two source prices, which must agree within `tolerance_bps`.
+/// Returns `(low, high)`.
+pub fn quorum(
+  self: Transaction,
+  asset: PricedAsset,
+  upper: Int,
+  max_age: Int,
+  tolerance_bps: Int,
+) -> (Rational, Rational) {
+  expect [a, b] = asset.sources
+  let pa = source_price(self, a, upper, max_age)
+  let pb = source_price(self, b, upper, max_age)
+  expect pricing.is_valid(pa) && pricing.is_valid(pb)
+  expect pricing.agree(pa, pb, tolerance_bps)
+  (pricing.min(pa, pb), pricing.max(pa, pb))
+}

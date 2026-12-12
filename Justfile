@@ -11,6 +11,7 @@ default:
     @just --list
 
 # --- On-chain (Aiken) ---
+
 build-on-chain:
     @echo '{{BOLD + CYAN}}▶ on-chain · building · Aiken{{NORMAL}}'
     @just -f on-chain/Justfile build
@@ -20,6 +21,7 @@ test-on-chain:
     @just -f on-chain/Justfile test
 
 # --- Off-chain (MeshJS) ---
+
 build-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · building · MeshJS{{NORMAL}}'
     @just -f off-chain/Justfile build
@@ -29,6 +31,7 @@ test-off-chain:
     @just -f off-chain/Justfile test
 
 # --- Frontend (Vite + React) ---
+
 build-frontend:
     @echo '{{BOLD + CYAN}}▶ frontend · building · Vite{{NORMAL}}'
     @just -f frontend/Justfile build
@@ -37,21 +40,35 @@ test-frontend:
     @echo '{{BOLD + CYAN}}▶ frontend · testing · Vite{{NORMAL}}'
     @just -f frontend/Justfile test
 
+# One command for reviewers: builds the off-chain library, then serves one
+# component (not an aggregate of dev modes). Settings: frontend/.env.example.
+
+# Serve the web app on http://localhost:5173 against Cardano preprod
+frontend:
+    @just -f off-chain/Justfile build
+    @just -f frontend/Justfile dev
+
 # --- Devnet (Yaci DevKit) ---
+
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
 # --- Aggregate tasks ---
+
+# Build the validators, the off-chain library and the web app
 build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
-# each component's tests in role order: on-chain, off-chain, the frontend
-# (type-check), then the devnet integration test.
+# each component's tests in role order: on-chain, off-chain, the frontend,
+# then the devnet integration test.
+
+# Build everything, then run each component's tests
 test: build-on-chain test-on-chain test-off-chain test-frontend test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
+# Remove build artifacts and the blueprint
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean

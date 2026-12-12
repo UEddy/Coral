@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { INCIDENTS, REPLAY_PROFILE, replay } from "coral-off-chain";
+import { INCIDENTS, REPLAY_PROFILE, SLIPPAGE_POOL, replay } from "coral-off-chain";
 
 // Five real depegs, replayed hour by hour under Coral's own rules. The coral
 // line on the price chart is draggable (or use the arrow keys on it): the
-// replay reruns in the browser with the guard's arithmetic.
+// replay reruns in the browser with the guard's arithmetic. The market and
+// size controls put both selling strategies through a thin pool.
 
 const PRICE_H_WIDE = 230;
 const VALUE_H_WIDE = 200;
 const PAD = { l: 52, r: 8, t: 12, b: 26 };
 const MIN_LINE = 0.8;
 const MAX_LINE = 0.99;
+
+const HOLDINGS = [100_000, 1_000_000];
+const short = (x: number) => (x >= 1_000_000 ? `$${x / 1_000_000}M` : `$${x / 1000}k`);
 
 const money = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`;
 const day = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -38,10 +42,17 @@ export function Replay() {
   const narrow = W < 560;
   const PRICE_H = narrow ? 260 : PRICE_H_WIDE;
   const VALUE_H = narrow ? 200 : VALUE_H_WIDE;
-  const [ix, setIx] = useState(0);
+  // Open on the January 2026 USDA depeg: a Cardano coin, in a Cardano-sized pool.
+  const [ix, setIx] = useState(Math.max(0, INCIDENTS.findIndex((s) => s.name === "usda-2026-01")));
   const [line, setLine] = useState(REPLAY_PROFILE.threshold);
+  const [thin, setThin] = useState(true);
+  const [holding, setHolding] = useState(HOLDINGS[0]);
   const series = INCIDENTS[ix];
-  const result = useMemo(() => replay(series, 100_000, { ...REPLAY_PROFILE, threshold: line }), [series, line]);
+  const result = useMemo(
+    () => replay(series, holding, { ...REPLAY_PROFILE, threshold: line, pool: thin ? SLIPPAGE_POOL : undefined }),
+    [series, line, thin, holding],
+  );
+  const pct = (v: number) => `${((100 * v) / holding).toFixed(1)}%`;
   const svgRef = useRef<SVGSVGElement>(null);
 
   const pts = series.points;
@@ -89,6 +100,24 @@ export function Replay() {
             </small>
           </button>
         ))}
+      </div>
+
+      <div className="replay-options">
+        <div className="toggle" role="group" aria-label="Where the coins are sold">
+          <button type="button" aria-pressed={thin} onClick={() => setThin(true)}>
+            Thin pool, ${(SLIPPAGE_POOL.tvlUsd / 1e6).toFixed(1)}M
+          </button>
+          <button type="button" aria-pressed={!thin} onClick={() => setThin(false)}>
+            Deep market, no slippage
+          </button>
+        </div>
+        <div className="toggle" role="group" aria-label="Holding size">
+          {HOLDINGS.map((h) => (
+            <button key={h} type="button" aria-pressed={holding === h} onClick={() => setHolding(h)}>
+              {short(h)} held
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="chart" ref={chartRef}>
@@ -154,16 +183,25 @@ export function Replay() {
         <div className="outcome">
           <div className="label">Hold</div>
           <div className="value">{money(result.hold.final)}</div>
+          <div className="pct">{pct(result.hold.final)} of the start</div>
           <div className="note">lowest {money(result.hold.trough)}</div>
         </div>
         <div className="outcome stop">
-          <div className="label">Sell all at the line, no slippage</div>
+          <div className="label">Sell all at the line{thin ? ", one swap" : ", no slippage"}</div>
           <div className="value">{money(result.stopLoss.final)}</div>
-          <div className="note">{result.stopLoss.soldAt ? `sold at $${result.stopLoss.soldAt.toFixed(3)}` : "never triggered"}</div>
+          <div className="pct">{pct(result.stopLoss.final)} of the start</div>
+          <div className="note">
+            {result.stopLoss.soldAt
+              ? thin
+                ? `line hit at $${result.stopLoss.soldAt.toFixed(3)}, filled at $${(result.stopLoss.fillPrice ?? 0).toFixed(3)}`
+                : `sold at $${result.stopLoss.soldAt.toFixed(3)}`
+              : "never triggered"}
+          </div>
         </div>
         <div className="outcome coral-strategy">
           <div className="label">Coral</div>
           <div className="value">{money(result.coral.final)}</div>
+          <div className="pct">{pct(result.coral.final)} of the start</div>
           <div className="note">
             {evacs.length
               ? `swapped ${Math.round(result.coral.evacuated).toLocaleString("en-US")} out at $${result.coral.averagePrice.toFixed(3)} on average`
@@ -173,7 +211,7 @@ export function Replay() {
       </div>
 
       <div className="chart">
-        <p className="chart-title">Value of 100,000 coins through the incident</p>
+        <p className="chart-title">Value of {holding.toLocaleString("en-US")} coins through the incident</p>
         <svg viewBox={`0 0 ${W} ${VALUE_H}`} role="img" aria-label={`End values: hold ${money(result.hold.final)}, sell at the line ${money(result.stopLoss.final)}, Coral ${money(result.coral.final)}.`}>
           {valueTicks.map((v) => (
             <g key={v}>
@@ -190,8 +228,10 @@ export function Replay() {
       </div>
       <p className="note">
         Source: {series.source}. Assumes both price sources report this price, a keeper takes each allowed swap, and the
-        coin you receive holds $1. The sell-at-the-line comparison sells the whole position at once with no slippage,
-        which is the best case for it.
+        coin you receive holds $1.{" "}
+        {thin
+          ? `In the thin pool, the stop-loss sells the whole balance in one swap into a constant-product pool holding $${(SLIPPAGE_POOL.tvlUsd / 1e6).toFixed(1)}M at $1 with a ${SLIPPAGE_POOL.feeBps / 100}% fee. Coral's keeper takes only what it can resell there within its discount, so a thin pool slows Coral down instead of costing you. The pool's price returns to the market between hours.`
+          : "Here the stop-loss sells the whole position at once with no slippage, the best case for it."}
       </p>
     </div>
   );

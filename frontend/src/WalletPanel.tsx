@@ -16,31 +16,18 @@ import {
 } from "coral-off-chain";
 
 import { clock, coinName, ctx, deployment, type Snapshot, units } from "./chain";
+import { decisionCommand, decisionText, type Names } from "./words";
 
 type Connected = { wallet: BrowserWallet; name: string; address: string; keyHash: string };
 
 const explorer = (tx: string) => `https://preprod.cardanoscan.io/transaction/${tx}`;
 
-function describe(d: KeeperDecision, snap: Snapshot): string {
-  const coin = (ix: number) => coinName(deployment.wallet!.config.watched[ix]);
-  switch (d.kind) {
-    case "arm":
-      return `Arm ${coin(d.watchIx)}: start the clock on it`;
-    case "disarm":
-      return `Disarm ${coin(d.watchIx)}: it is back above the line`;
-    case "evacuate": {
-      const haven = coinName(deployment.wallet!.config.havens[d.havenIx]);
-      return `Swap ${units(d.quote.take)} ${coin(d.watchIx)} out of the wallet, paying ${units(d.quote.owed)} ${haven} to its owner`;
-    }
-    case "wait":
-      return d.reason === "arm delay"
-        ? `${coin(d.watchIx)} is armed. Swaps open at ${clock(d.until)}`
-        : `This window's swap allowance for ${coin(d.watchIx)} is used. The next window opens at ${clock(d.until)}`;
-    default:
-      void snap;
-      return "Nothing to do: the watched coins are calm, or already settled";
-  }
-}
+const names: Names = {
+  watched: (ix) => coinName(deployment.wallet!.config.watched[ix]),
+  haven: (ix) => coinName(deployment.wallet!.config.havens[ix]),
+  amount: units,
+  time: clock,
+};
 
 const verb: Record<string, string> = { arm: "Armed", disarm: "Disarmed", evacuate: "Swapped out" };
 
@@ -195,7 +182,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
 
       <div className="panel stack">
         <h3>Act as its keeper</h3>
-        {decision ? <p className="next-action">{describe(decision, snap!)}</p> : <p className="note">Checking the feeds…</p>}
+        {decision ? <p className="next-action">{decisionText(decision, names)}</p> : <p className="note">Checking the feeds…</p>}
         <p className="note">
           Anyone can be the keeper. The keeper key is public on purpose: the contract, not the key, decides what a keeper
           may do. A swap needs the coin you pay out in, so most visitors can arm and disarm.
@@ -212,7 +199,14 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
           ) : (
             <p className="note">Install a CIP-30 wallet (Eternl, Lace, Nami) set to preprod to sign.</p>
           )
-        ) : (
+        ) : null}
+        {!conn && decision && decisionCommand(decision) ? (
+          <div className="cli">
+            <p className="note">No browser wallet? With a funded preprod key in off-chain/.env.local, take the same step from a terminal:</p>
+            <code>{decisionCommand(decision)}</code>
+          </div>
+        ) : null}
+        {!conn ? null : (
           <>
             <p className="note">
               Connected: {conn.name}, {conn.address.slice(0, 18)}…{isOwner ? " (the owner)" : ""}

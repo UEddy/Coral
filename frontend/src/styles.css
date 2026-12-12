@@ -17,7 +17,7 @@
   --text: "Public Sans Variable", system-ui, sans-serif;
 
   /* Type scale: 1.25 (major third) from 16px */
-  --s-1: 0.8rem;
+  --s-1: 0.875rem;
   --s0: 1rem;
   --s1: 1.25rem;
   --s2: 1.563rem;
@@ -656,6 +656,49 @@ section.block > .lede {
   margin-bottom: 1.5rem;
 }
 
+.replay-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin: -0.5rem 0 1.25rem;
+}
+
+.toggle {
+  display: inline-flex;
+  border: 1px solid var(--mist);
+  border-radius: 999px;
+  padding: 0.2rem;
+}
+
+.toggle button {
+  appearance: none;
+  font: inherit;
+  font-size: var(--s-1);
+  border: 0;
+  background: transparent;
+  color: var(--depth);
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+  min-height: 2.25rem;
+}
+
+.toggle button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.toggle button:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.outcome .pct {
+  color: var(--depth);
+  font-size: var(--s-1);
+  font-variant-numeric: tabular-nums;
+}
+
 .incident {
   appearance: none;
   font: inherit;
@@ -875,4 +918,17 @@ footer ul {
 .holdings th + th,
 .holdings td + td {
   padding-left: 0.9rem;
+}
+
+/* The keeper's command, for visitors without a wallet. */
+.cli code {
+  display: block;
+  margin-top: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--ink);
+  color: #e6ecee;
+  font-size: var(--s-1);
+  overflow-x: auto;
+  white-space: nowrap;
 }

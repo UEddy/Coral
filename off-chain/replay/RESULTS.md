@@ -18,6 +18,22 @@ Coral's end value by depeg line (hold shown for reference):
 | DJED depeg, November 2026 | $108,357 | $108,357 | $108,357 | $108,357 | $108,357 |
 | USDA (Anzens) dip, December 2026 (to 12 Dec) | $100,157 | $100,157 | $100,157 | $100,157 | $100,157 |
 
+With slippage: both strategies sell into one constant-product pool holding $1.9M at $1 (the size of
+the USDA pool in the November 2025 swap), fee 0.3%, line $0.97. The stop-loss sells the whole balance in one swap.
+Coral's keeper takes only what it can resell into the pool within its discount. End value as a share
+of the starting holding, stop-loss / Coral:
+
+| Incident | $10,000 held | $100,000 held | $1,000,000 held | $6,000,000 held |
+|---|---|---|---|---|
+| UST (TerraUSD) collapse, May 2022 | 92.2% / 86.0% | 84.5% / 82.1% | 46.2% / 71.7% **Coral** | 13.1% / 28.9% **Coral** |
+| USDC depeg after the SVB failure, March 2023 | 92.1% / 88.4% | 84.4% / 89.3% **Coral** | 46.1% / 95.4% **Coral** | 13.1% / 99.2% **Coral** |
+| USDA (Anzens) depeg, January 2026 | 94.3% / 94.5% **Coral** | 86.4% / 94.2% **Coral** | 47.0% / 95.4% **Coral** | 13.3% / 99.2% **Coral** |
+| DJED depeg, November 2026 | 95.6% / 108.4% **Coral** | 87.5% / 108.4% **Coral** | 47.4% / 108.4% **Coral** | 13.4% / 108.4% **Coral** |
+| USDA (Anzens) dip, December 2026 (to 12 Dec) | 95.4% / 100.2% **Coral** | 87.4% / 100.2% **Coral** | 47.4% / 100.2% **Coral** | 13.4% / 100.2% **Coral** |
+
+The pool's price is assumed to return to the series price between points (arbitrage), which
+favours Coral's slices; a real keeper can also sell elsewhere, which favours Coral too.
+
 Assumptions: both oracle sources report the series price; a keeper takes all allowed trades;
-the haven holds $1; the stop-loss fills its whole position at the first close at or below the
-line, with no slippage. Sources and URLs are in each file under src/coral/incidents.
+the haven holds $1; outside the slippage table, the stop-loss fills its whole position at the
+first close at or below the line, with no slippage. Sources and URLs are in each file under src/coral/incidents.

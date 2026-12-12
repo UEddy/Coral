@@ -43,13 +43,25 @@ The full rules, invariants and threat model are in [`spec/coral.md`](spec/coral.
 
 | Incident | Low | Hold | Coral |
 |---|---|---|---|
-| UST collapse, May 2022 | $0.050 | $15,707 | $77,217 |
+| UST collapse, May 2022 | $0.050 | $15,707 | $76,116 |
 | USDC after SVB, March 2023 | $0.805 | $100,003 | $100,003 |
 | USDA, January 2026 | $0.945 | $99,973 | $99,973 |
 | DJED, November 2026 | $0.967 | $108,357 | $108,357 |
 | USDA, December 2026 | $0.962 | $100,157 | $100,157 |
 
-A higher line protects more in a collapse and costs more when the coin recovers. At $0.97 Coral keeps $85,652 through UST but gives up $5,784 in the January USDA depeg and $12,085 in the USDC depeg, because it swapped out before the recovery. An idealised stop-loss that sells the whole balance at the first close below the line, with no slippage, beats Coral in all five; Coral's advantage is that it needs no exchange, no custody and no one awake.
+A higher line protects more in a collapse and costs more when the coin recovers. At $0.97 Coral keeps $85,975 through UST but gives up $5,515 in the January USDA depeg and $11,642 in the USDC depeg, because it swapped out before the recovery.
+
+**Against a stop-loss, slippage decides.** A stop-loss that sells the whole balance at the first close below $0.97 with no slippage keeps more than Coral in UST, USDC and the January USDA depeg. On Cardano, no slippage is not on offer. Put both through one constant-product pool holding $1.9 million at $1 (the size of the USDA pool in the November 2025 swap, 0.3% fee). The stop-loss sells in one swap; Coral's keeper takes only what it can resell there within its discount. End value as a share of the start, stop-loss / Coral:
+
+| Incident | 100,000 coins | 1,000,000 coins |
+|---|---|---|
+| UST collapse, May 2022 | 84.5% / 82.1% | 46.2% / **71.7%** |
+| USDC after SVB, March 2023 | 84.4% / **89.3%** | 46.1% / **95.4%** |
+| USDA, January 2026 | 86.4% / **94.2%** | 47.0% / **95.4%** |
+| DJED, November 2026 | 87.5% / **108.4%** | 47.4% / **108.4%** |
+| USDA, December 2026 | 87.4% / **100.2%** | 47.4% / **100.2%** |
+
+A thin pool slows Coral down instead of costing the owner. In the DJED and December USDA dips the stop-loss sold near the bottom; Coral's arm delay waited them out. The model returns the pool's price to the market between hourly points, which favours Coral's slices, and ignores other venues a keeper could sell on, which also favours Coral. Coral's other advantage is that it needs no exchange, no custody and no one awake.
 
 The replay assumes both oracle sources report the same price and a keeper takes each allowed swap. Full tables: [`off-chain/replay/RESULTS.md`](off-chain/replay/RESULTS.md). Sources (Coinbase, Bitstamp, CoinGecko) and URLs sit in each file under [`off-chain/src/coral/incidents/`](off-chain/src/coral/incidents/).
 
@@ -59,7 +71,7 @@ Requirements: [just](https://just.systems), Node.js 22+, [Aiken](https://aiken-l
 
 ```bash
 just build    # validators → blueprint → off-chain library → web app
-just test     # Aiken tests, off-chain tests, web app type-check, devnet end-to-end
+just test     # Aiken tests, off-chain tests, web app tests, devnet end-to-end
 ```
 
 The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, then arms, waits, evacuates, disarms and withdraws, and checks that five forbidden transactions are refused by the guard.
@@ -67,7 +79,7 @@ The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, the
 ### The web app (preprod)
 
 ```bash
-just -f frontend/Justfile dev    # http://localhost:5173
+just frontend    # http://localhost:5173, against preprod
 ```
 
 It reads preprod through Koios with no key. To use your own provider, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_PROVIDER` (`koios` or `blockfrost`) and `VITE_PROVIDER_API_KEY`. Connect a CIP-30 wallet set to preprod to run the keeper or withdraw from the demo wallet.

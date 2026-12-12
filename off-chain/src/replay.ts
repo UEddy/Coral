@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
 import { INCIDENTS } from "./coral/incidents.js";
-import { REPLAY_PROFILE, replay } from "./coral/replay.js";
+import { REPLAY_PROFILE, SLIPPAGE_HOLDINGS, SLIPPAGE_POOL, replay } from "./coral/replay.js";
 
 const holding = 100_000;
 const results = INCIDENTS.map((s) => replay(s, holding));
@@ -41,9 +41,29 @@ lines.push(
     return `| ${s.title} | ${money(hold)} | ${cells.join(" | ")} |`;
   }),
   "",
+  `With slippage: both strategies sell into one constant-product pool holding $${(SLIPPAGE_POOL.tvlUsd / 1e6).toFixed(1)}M at $1 (the size of`,
+  `the USDA pool in the November 2025 swap), fee ${SLIPPAGE_POOL.feeBps / 100}%, line $${REPLAY_PROFILE.threshold}. The stop-loss sells the whole balance in one swap.`,
+  "Coral's keeper takes only what it can resell into the pool within its discount. End value as a share",
+  "of the starting holding, stop-loss / Coral:",
+  "",
+  `| Incident | ${SLIPPAGE_HOLDINGS.map((h) => `${money(h)} held`).join(" | ")} |`,
+  `|---|${SLIPPAGE_HOLDINGS.map(() => "---").join("|")}|`,
+  ...series.map((s) => {
+    const cells = SLIPPAGE_HOLDINGS.map((h) => {
+      const r = replay(s, h, { ...REPLAY_PROFILE, pool: SLIPPAGE_POOL });
+      const pct = (v: number) => `${((100 * v) / h).toFixed(1)}%`;
+      const mark = r.coral.final > r.stopLoss.final + 0.5 ? " **Coral**" : "";
+      return `${pct(r.stopLoss.final)} / ${pct(r.coral.final)}${mark}`;
+    });
+    return `| ${s.title} | ${cells.join(" | ")} |`;
+  }),
+  "",
+  "The pool's price is assumed to return to the series price between points (arbitrage), which",
+  "favours Coral's slices; a real keeper can also sell elsewhere, which favours Coral too.",
+  "",
   "Assumptions: both oracle sources report the series price; a keeper takes all allowed trades;",
-  "the haven holds $1; the stop-loss fills its whole position at the first close at or below the",
-  "line, with no slippage. Sources and URLs are in each file under src/coral/incidents.",
+  "the haven holds $1; outside the slippage table, the stop-loss fills its whole position at the",
+  "first close at or below the line, with no slippage. Sources and URLs are in each file under src/coral/incidents.",
 );
 writeFileSync("replay/RESULTS.md", `${lines.join("\n")}\n`);
 console.log(lines.join("\n"));

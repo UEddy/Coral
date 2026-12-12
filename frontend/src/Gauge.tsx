@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 import { type GaugeData, toNum, usd } from "./chain";
+import { gaugeVerdict } from "./words";
 
 // A tide gauge for one coin. The water stands at the cautious price; the $1
 // peg and the owner's line are marked on the scale; the two sources sit as
@@ -16,18 +17,7 @@ export function Gauge({ g }: { g: GaugeData }) {
   const price = toNum(g.quorum.low);
   const below = g.role === "watched" && g.quorum.impaired;
 
-  let verdict: string;
-  let tone = "";
-  if (!g.quorum.fresh) verdict = "A feed is out of date, so Coral waits";
-  else if (!g.quorum.agree) verdict = "The sources disagree, so Coral waits";
-  else if (g.role === "haven") {
-    verdict = g.quorum.healthy ? "Healthy: Coral pays out in it" : "Below its floor: Coral will not pay out in it";
-    tone = g.quorum.healthy ? "healthy" : "below";
-  } else if (below) {
-    verdict = "Below your line on both sources";
-    tone = "below";
-  } else if (g.quorum.recovered) verdict = "Above your line on both sources";
-  else verdict = "One source is at or below your line";
+  const { text: verdict, tone } = gaugeVerdict(g.role, g.quorum);
 
   const label = `${g.coin}: ${usd(a)} on Charli3, ${usd(b)} on Orcfax. ${g.role === "haven" ? "Floor" : "Line"} ${usd(line, 2)}. ${verdict}.`;
   const at = (p: number): CSSProperties => ({ left: pct(p) });

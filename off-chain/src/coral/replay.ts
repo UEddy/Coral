@@ -7,8 +7,16 @@
 // Simplifications, stated so the numbers are read correctly:
 //   • both oracle sources report the series' price (no disagreement or lag);
 //   • a keeper is always there to take the trade (the discount is its pay);
-//   • the haven coin holds $1; the stop-loss fills at the observed close with
-//     no slippage, which flatters the stop-loss.
+//   • the haven coin holds $1;
+//   • without a `pool`, the stop-loss fills at the observed close with no
+//     slippage, which flatters the stop-loss.
+//
+// With a `pool`, both strategies trade against one constant-product pool
+// whose price follows the series (arbitrage resets it between points):
+//   • the stop-loss sells its whole balance into the pool in one swap;
+//   • Coral's keeper takes only what it can resell into the pool without
+//     losing more than its discount, so a thin pool slows the evacuation
+//     instead of costing the owner.
 
 import type { GuardConfig, PricedAsset, Rational, WatchState } from "./data.js";
 import { IDLE } from "./data.js";
@@ -21,7 +29,33 @@ export type Series = { name: string; title: string; source: string; url: string;
 export type ReplayProfile = Pick<
   GuardConfig,
   "armDelay" | "fillBps" | "fillWindow" | "discountMinBps" | "discountMaxBps" | "auctionLen"
-> & { threshold: number };
+> & {
+  threshold: number;
+  /** A constant-product pool both strategies sell into; omit for no slippage. */
+  pool?: Pool;
+};
+
+/** A constant-product pool: total value at $1 (both sides) and its swap fee. */
+export type Pool = { tvlUsd: number; feeBps: number };
+
+/** Coins of the impaired side in the pool when its price is `price`. */
+const poolCoins = (pool: Pool, price: number) => pool.tvlUsd / 2 / Math.sqrt(price);
+
+/** Dollars received for selling `q` coins into the pool at `price`, after the fee. */
+export function sellIntoPool(pool: Pool, price: number, q: number): number {
+  const x = poolCoins(pool, price);
+  return ((q * price * x) / (x + q)) * (1 - pool.feeBps / 10_000);
+}
+
+/**
+ * The most a keeper can buy at `discountBps` under the price and resell into
+ * the pool without a loss: (1 − fee)·x/(x + q) ≥ 1 − d.
+ */
+export function keeperCapacity(pool: Pool, price: number, discountBps: number): number {
+  const x = poolCoins(pool, price);
+  const q = x * ((1 - pool.feeBps / 10_000) / (1 - discountBps / 10_000) - 1);
+  return q > 0 ? q : 0;
+}
 
 /** The profile the replay uses: a $0.97 line, 1 h arm delay, a third per hour, 0.5–3% over 6 h. */
 export const REPLAY_PROFILE: ReplayProfile = {
@@ -33,6 +67,12 @@ export const REPLAY_PROFILE: ReplayProfile = {
   discountMaxBps: 300,
   auctionLen: 6 * 3_600_000,
 };
+
+/** A thin pool like USDA's ~$1.9M pool in November 2025, with a 0.3% fee. */
+export const SLIPPAGE_POOL: Pool = { tvlUsd: 1_900_000, feeBps: 30 };
+
+/** Holding sizes the slippage comparison is run at. */
+export const SLIPPAGE_HOLDINGS = [10_000, 100_000, 1_000_000, 6_000_000];
 
 const SCALE = 1_000_000n;
 const rat = (x: number): Rational => ({ num: BigInt(Math.round(x * 1e6)), den: 1_000_000n });
@@ -59,7 +99,11 @@ export type ReplayResult = {
   minPrice: number;
   finalPrice: number;
   hold: StrategyResult;
-  stopLoss: StrategyResult & { soldAt: number | null };
+  stopLoss: StrategyResult & {
+    soldAt: number | null;
+    /** Average price the stop-loss received, after slippage and fees. */
+    fillPrice: number | null;
+  };
   coral: StrategyResult & {
     evacuated: number;
     received: number;
@@ -93,7 +137,9 @@ export function replay(series: Series, holding = 100_000, profile: ReplayProfile
   // Stop-loss at the line, all at once
   const sell = pts.findIndex((p) => p.close <= profile.threshold);
   const soldAt = sell >= 0 ? pts[sell].close : null;
-  const slValues = pts.map((p, i) => (sell >= 0 && i >= sell ? holding * (soldAt as number) : holding * p.close));
+  const slProceeds =
+    sell < 0 ? 0 : profile.pool ? sellIntoPool(profile.pool, soldAt as number, holding) : holding * (soldAt as number);
+  const slValues = pts.map((p, i) => (sell >= 0 && i >= sell ? slProceeds : holding * p.close));
 
   // Coral
   let balance = BigInt(holding) * SCALE;
@@ -130,7 +176,12 @@ export function replay(series: Series, holding = 100_000, profile: ReplayProfile
       balance > 0n
     ) {
       // Each keeper transaction asks for a one-minute validity window.
-      const quote = quoteEvacuation(config, state, balance, q, havenQuorum, 0, 0, now, now + 60_000);
+      let quote = quoteEvacuation(config, state, balance, q, havenQuorum, 0, 0, now, now + 60_000);
+      if (profile.pool && quote.take > 0n) {
+        // The keeper takes only what it can resell without a loss.
+        const cap = BigInt(Math.floor(keeperCapacity(profile.pool, p.close, quote.discountBps) * 1e6));
+        if (cap < quote.take) quote = quoteEvacuation(config, state, balance, q, havenQuorum, 0, 0, now, now + 60_000, cap);
+      }
       if (quote.take > 0n) {
         balance -= quote.take;
         received += quote.owed;
@@ -147,7 +198,12 @@ export function replay(series: Series, holding = 100_000, profile: ReplayProfile
     minPrice: Math.min(...pts.map((p) => p.low)),
     finalPrice: pts[pts.length - 1].close,
     hold: { final: holdValues[holdValues.length - 1], trough: Math.min(...holdValues) },
-    stopLoss: { final: slValues[slValues.length - 1], trough: Math.min(...slValues), soldAt },
+    stopLoss: {
+      final: slValues[slValues.length - 1],
+      trough: Math.min(...slValues),
+      soldAt,
+      fillPrice: sell >= 0 ? slProceeds / holding : null,
+    },
     coral: {
       final: coralValues[coralValues.length - 1],
       trough: Math.min(...coralValues),

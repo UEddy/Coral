@@ -148,9 +148,10 @@ export function App() {
           <section className="block" id="replay" aria-labelledby="replay-title">
             <h2 id="replay-title">Five real depegs, replayed</h2>
             <p className="lede">
-              100,000 coins through each incident, hour by hour, under Coral's rules. A high line protects more in a
-              collapse and costs more when the coin recovers. With the line at $0.90, Coral ended level with holding in the
-              four depegs that recovered, and kept $77,217 through the UST collapse, where holding kept $15,707.
+              Each incident, hour by hour, under Coral's rules, sold into a pool the size of USDA's. Selling 100,000
+              coins in one swap there filled at $0.84 to $0.88. Coral sells in slices a keeper can resell, and ended ahead
+              of that sale in four of the five incidents, and in all five at $1M. Switch to a deep market for the best
+              case for a stop-loss, or drag the line.
             </p>
             <Replay />
           </section>

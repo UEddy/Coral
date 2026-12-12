@@ -1,0 +1,827 @@
+// Coral's transactions, end to end: the demo environment (test stablecoins
+// and price feeds), creating a guarded smart wallet, and the keeper and owner
+// actions on it. Each function returns a built, unsigned Mesh transaction;
+// the caller signs it with the keys it names and submits it.
+//
+// Browser-safe: no Node-only imports (the Node CLI and the tests add the
+// provider and the wallets).
+
+import {
+  type Asset,
+  type BuiltTx,
+  certificate,
+  deserializeAddress,
+  deserializeDatum,
+  type IFetcher,
+  type ISubmitter,
+  keySigner,
+  mConStr0,
+  mint,
+  type NetworkInput,
+  output,
+  type PartEntry,
+  type PlutusScript,
+  spend,
+  stringToHex,
+  TxBuilder,
+  type TxWallet,
+  type UTxO,
+  guard,
+} from "@meshsdk/core";
+import {
+  launchParts,
+  SETTINGS_TOKEN_NAME,
+  settingsScript,
+  settingsScriptAddress,
+  smartWalletScript,
+  smartWalletScriptAddress,
+  type WalletDatum,
+  walletConfigToData,
+  walletDatumToData,
+  walletDepositRedeemer,
+  walletMintRedeemer,
+} from "@contracts-library/meshjs";
+
+import {
+  type AssetId,
+  charli3Datum,
+  type Feed,
+  type GuardConfig,
+  guardStateToData,
+  IDLE,
+  orcfaxDatum,
+  type PlutusJson,
+  type PricedAsset,
+  type Rational,
+  decodeGuardState,
+  type WatchState,
+} from "./data.js";
+import {
+  armParts,
+  disarmParts,
+  evacuateParts,
+  feedsCreateParts,
+  type GuardSpendParams,
+  ownerSpendParts,
+  publishReferenceScriptsParts,
+} from "./parts.js";
+import { BPS, decodeFeed, discountBps, quorumOf, type Quorum, type Reading, requiredPayout } from "./pricing.js";
+import { coralFeedScript, coralGuardScript, mockStableScript, scriptAddress, scriptHash } from "./scripts.js";
+
+export type OutRef = { txHash: string; outputIndex: number };
+
+/** What every call needs: how to read and submit, and the network to build for. */
+export type CoralContext = {
+  provider: IFetcher & ISubmitter;
+  network: NetworkInput;
+  networkId: 0 | 1;
+};
+
+/** A wallet that signs and pays, with one address (Mesh wallets and CIP-30 wallets in single-address mode). */
+export type CoralWallet = TxWallet & { getChangeAddress(): Promise<string> };
+
+/** The wallet's UTxOs, read through the provider (in Mesh's form). */
+export async function walletUtxos(ctx: CoralContext, w: CoralWallet): Promise<UTxO[]> {
+  return ctx.provider.fetchAddressUTxOs(await w.getChangeAddress());
+}
+
+const builder = (ctx: CoralContext) => new TxBuilder({ network: ctx.network, provider: ctx.provider });
+
+const sameRef = (u: UTxO, r: OutRef) => u.input.txHash === r.txHash && u.input.outputIndex === r.outputIndex;
+
+const unitOf = (a: AssetId) => a.policy + a.name;
+
+// ------------------------------------------------------------ the open keeper
+
+/**
+ * Coral's open-keeper key. It is PUBLIC on purpose: it is the sha-256 of the
+ * text "coral/open-keeper/v1". A wallet that lists it as a member (threshold
+ * 1) lets anyone run its guard, because the guard, not the key, decides what
+ * an arm, a disarm or an evacuation may do. Never send it funds.
+ */
+export const OPEN_KEEPER = {
+  signingKey: "1595497adf20dc3df6519926eaf0134795aa8732e9259add54e1ef1eb69aa760",
+  keyHash: "2879def065a949a3ae94299259f995887469c45a52c87df36f14d441",
+} as const;
+
+/** A signer for the open-keeper key, for `built.sign({ signers: [keeperWallet, openKeeperSigner()] })`. */
+export const openKeeperSigner = () => keySigner(OPEN_KEEPER.signingKey);
+
+// ------------------------------------------------------------ demo environment
+
+/**
+ * The demo environment on a test network: three operator-minted stablecoins
+ * (6 decimals) and seven price feeds that mimic the real Charli3 and Orcfax
+ * datum layouts, published by the operator. On mainnet the same guard reads
+ * the real feeds.
+ */
+export type DemoDeployment = {
+  networkId: 0 | 1;
+  operatorKeyHash: string;
+  /** Where the feed UTxOs live (the operator's address). */
+  operatorAddress: string;
+  /** The UTxO the feed policy is parameterised by. */
+  feedSeed: OutRef;
+};
+
+export const DEMO_COINS = ["USDA", "DJED", "USDM"] as const;
+export type DemoCoin = (typeof DEMO_COINS)[number];
+
+/** Each coin has two independent sources: Charli3 COIN/USD, and Orcfax COIN/ADA × Orcfax ADA/USD. */
+export const DEMO_FEEDS = [
+  "C3-USDA-USD",
+  "C3-DJED-USD",
+  "C3-USDM-USD",
+  "OFX-USDA-ADA",
+  "OFX-DJED-ADA",
+  "OFX-USDM-ADA",
+  "OFX-ADA-USD",
+] as const;
+export type DemoFeed = (typeof DEMO_FEEDS)[number];
+
+export const DEMO_SCALE = 1_000_000n;
+
+const orcfaxId = (f: string) => `CER/${f.slice(4)}/3`;
+
+export function demoScripts(d: DemoDeployment) {
+  const coins = mockStableScript(d.operatorKeyHash);
+  const feeds = coralFeedScript(d.feedSeed);
+  return { coins, coinPolicy: scriptHash(coins), feeds, feedPolicy: scriptHash(feeds) };
+}
+
+export function demoCoin(d: DemoDeployment, coin: DemoCoin): AssetId {
+  return { policy: demoScripts(d).coinPolicy, name: stringToHex(`t${coin}`) };
+}
+
+export function demoFeed(d: DemoDeployment, name: DemoFeed): Feed {
+  const token = { policy: demoScripts(d).feedPolicy, name: stringToHex(name) };
+  return name.startsWith("C3")
+    ? { token, layout: { kind: "charli3", entry: 0 } }
+    : { token, layout: { kind: "orcfax", feedId: orcfaxId(name) } };
+}
+
+/** A demo coin priced by its two sources, with a depeg line. */
+export function demoPricedAsset(d: DemoDeployment, coin: DemoCoin, threshold: Rational): PricedAsset {
+  return {
+    asset: demoCoin(d, coin),
+    scale: DEMO_SCALE,
+    sources: [
+      { primary: demoFeed(d, `C3-${coin}-USD` as DemoFeed) },
+      { primary: demoFeed(d, `OFX-${coin}-ADA` as DemoFeed), quote: demoFeed(d, "OFX-ADA-USD") },
+    ],
+    threshold,
+  };
+}
+
+/** USD prices of the demo coins and of ADA. */
+export type Market = Record<DemoCoin | "ADA", Rational>;
+
+/** The datum each demo feed publishes for a market, observed at `now`. */
+export function demoFeedDatum(name: DemoFeed, market: Market, now: number, ttlMs = 3_600_000) {
+  if (name.startsWith("C3")) {
+    const p = market[name.split("-")[1] as DemoCoin];
+    const price = (p.num * DEMO_SCALE) / p.den;
+    return charli3Datum({ price, precision: 6, created: now, expiry: now + ttlMs });
+  }
+  if (name === "OFX-ADA-USD") {
+    return orcfaxDatum({ feedId: orcfaxId(name), num: market.ADA.num, denom: market.ADA.den, created: now });
+  }
+  const p = market[name.split("-")[1] as DemoCoin];
+  const ada = market.ADA;
+  return orcfaxDatum({ feedId: orcfaxId(name), num: p.num * ada.den, denom: p.den * ada.num, created: now });
+}
+
+export const r = (num: number | bigint, den: number | bigint = 1): Rational => ({ num: BigInt(num), den: BigInt(den) });
+
+/** Every coin at $1, ADA at $0.45. */
+export const CALM_MARKET: Market = { USDA: r(1), DJED: r(1), USDM: r(1), ADA: r(45, 100) };
+
+/**
+ * Deploy the demo environment in one transaction, signed by the operator:
+ * mint `supply` of each coin to the operator, and create the seven feeds.
+ */
+export async function deployDemo(
+  ctx: CoralContext,
+  operator: CoralWallet,
+  p: { market: Market; now: number; supply: bigint },
+): Promise<{ deployment: DemoDeployment; built: BuiltTx }> {
+  const operatorAddress = await operator.getChangeAddress();
+  const operatorKeyHash = deserializeAddress(operatorAddress).pubKeyHash;
+  const utxos = await walletUtxos(ctx, operator);
+  const seed = utxos.find((u) => u.output.amount.length === 1) ?? utxos[0];
+  if (!seed) throw new Error("the operator wallet is empty");
+  const deployment: DemoDeployment = {
+    networkId: ctx.networkId,
+    operatorKeyHash,
+    operatorAddress,
+    feedSeed: { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex },
+  };
+  const s = demoScripts(deployment);
+  const coinAssets = Object.fromEntries(DEMO_COINS.map((c) => [stringToHex(`t${c}`), p.supply]));
+  const parts: PartEntry[] = [
+    feedsCreateParts({
+      script: s.feeds,
+      policyId: s.feedPolicy,
+      seed,
+      feeds: DEMO_FEEDS.map((name) => ({ tokenName: stringToHex(name), datum: demoFeedDatum(name, p.market, p.now) })),
+      operatorAddress,
+    }),
+    guard.pubKey({ keyHash: operatorKeyHash }),
+    mint.plutus({ script: s.coins, redeemer: { data: mConStr0([]) }, assets: coinAssets }),
+    output({
+      address: operatorAddress,
+      value: {
+        lovelace: 2_000_000n,
+        ...Object.fromEntries(DEMO_COINS.map((c) => [s.coinPolicy + stringToHex(`t${c}`), p.supply])),
+      },
+    }),
+  ];
+  return { deployment, built: await builder(ctx).build(parts, { payer: operator }) };
+}
+
+/** The feed UTxOs, by feed name, at the operator's address. */
+export async function fetchDemoFeeds(ctx: CoralContext, d: DemoDeployment): Promise<Record<DemoFeed, UTxO>> {
+  const utxos = await ctx.provider.fetchAddressUTxOs(d.operatorAddress);
+  const out = {} as Record<DemoFeed, UTxO>;
+  for (const name of DEMO_FEEDS) {
+    const unit = unitOf(demoFeed(d, name).token);
+    const u = utxos.find((x) => x.output.amount.some((a) => a.unit === unit));
+    if (!u) throw new Error(`feed ${name} not found at the operator's address`);
+    out[name] = u;
+  }
+  return out;
+}
+
+/** Publish a new market observation to every demo feed (operator-signed). */
+export async function updateDemoFeeds(
+  ctx: CoralContext,
+  operator: TxWallet,
+  d: DemoDeployment,
+  p: { market: Market; now: number },
+): Promise<BuiltTx> {
+  const feeds = await fetchDemoFeeds(ctx, d);
+  const parts: PartEntry[] = DEMO_FEEDS.map((name) => [
+    spend.pubKey({ utxo: feeds[name] }),
+    output({
+      address: feeds[name].output.address,
+      value: feeds[name].output.amount,
+      datum: { type: "inline", data: demoFeedDatum(name, p.market, p.now) },
+    }),
+  ]);
+  return builder(ctx).build(parts, { payer: operator });
+}
+
+/** Send coins from the operator to an address (demo funding). */
+export async function sendCoins(
+  ctx: CoralContext,
+  from: TxWallet,
+  to: string,
+  value: Asset[],
+): Promise<BuiltTx> {
+  return builder(ctx).build([output({ address: to, value })], { payer: from });
+}
+
+// ------------------------------------------------------------ guarded wallet
+
+/**
+ * Everything that determines a guarded wallet. Persist it: the scripts,
+ * addresses and the guard are all derived from it.
+ */
+export type GuardedWalletSpec = {
+  networkId: 0 | 1;
+  ownerKeyHash: string;
+  /** The members settings' one-shot seed. */
+  settingsSeed: OutRef;
+  /** The wallet NFT's one-shot seed. */
+  walletSeed: OutRef;
+  walletTokenName: string;
+  /** Minimum delay before a change to the members settings applies (ms). */
+  applyDelay: number;
+  config: GuardConfig;
+  /** Where the wallet and guard reference scripts are parked. */
+  vaultAddress: string;
+  /** Filled in once the setup transaction is on chain. */
+  refs?: { wallet: OutRef; guard: OutRef };
+};
+
+export const WALLET_TOKEN_NAME = stringToHex("coral");
+
+export function guardedWalletScripts(spec: GuardedWalletSpec) {
+  const ownerKey = { kind: "key", hash: spec.ownerKeyHash } as const;
+  const settings = settingsScript({
+    seedUtxo: spec.settingsSeed,
+    proposeAuth: ownerKey,
+    applyAuth: ownerKey,
+    applyDelay: spec.applyDelay,
+    settingsTokenName: SETTINGS_TOKEN_NAME,
+  });
+  const settingsPolicy = scriptHash(settings);
+  const wallet = smartWalletScript({
+    seedUtxo: spec.walletSeed,
+    settingsPolicy,
+    settingsTokenName: SETTINGS_TOKEN_NAME,
+    walletTokenName: spec.walletTokenName,
+    admin: ownerKey,
+  });
+  const walletHash = scriptHash(wallet);
+  const guardScript = coralGuardScript({ walletHash, walletTokenName: spec.walletTokenName, config: spec.config });
+  return {
+    settings,
+    settingsPolicy,
+    settingsAddress: settingsScriptAddress(settings, spec.networkId),
+    wallet,
+    walletHash,
+    walletAddress: smartWalletScriptAddress(wallet, spec.networkId),
+    walletUnit: walletHash + spec.walletTokenName,
+    guard: guardScript,
+    guardHash: scriptHash(guardScript),
+  };
+}
+
+/** The reference vault: the `mock_stable` address of a key, where nothing can ever be spent. */
+export const vaultAddressFor = (operatorKeyHash: string, networkId: 0 | 1) =>
+  scriptAddress(mockStableScript(operatorKeyHash), networkId);
+
+/**
+ * Step 1 of creating a guarded wallet (owner-signed): launch the members
+ * settings (members: the owner and the open-keeper key, threshold 1) and park
+ * the wallet and guard scripts as reference scripts. Picks two of the owner's
+ * UTxOs as seeds; the wallet seed is left unspent for step 2.
+ */
+export async function setupGuardedWallet(
+  ctx: CoralContext,
+  owner: CoralWallet,
+  p: { config: GuardConfig; vaultAddress: string; applyDelay?: number },
+): Promise<{ spec: GuardedWalletSpec; built: BuiltTx }> {
+  const ownerKeyHash = deserializeAddress(await owner.getChangeAddress()).pubKeyHash;
+  const utxos = (await walletUtxos(ctx, owner)).filter((u) => u.output.amount.length === 1);
+  utxos.sort((a, b) => Number(BigInt(a.output.amount[0].quantity) - BigInt(b.output.amount[0].quantity)));
+  // The smallest pure-ADA UTxO of at least 5 ADA seeds the wallet; another seeds the settings.
+  const walletSeed = utxos.find((u) => BigInt(u.output.amount[0].quantity) >= 5_000_000n);
+  const settingsSeed = utxos.find((u) => u !== walletSeed);
+  if (!walletSeed || !settingsSeed) {
+    throw new Error("the owner needs two ADA-only UTxOs (one of at least 5 ADA): send yourself some ADA first");
+  }
+  const spec: GuardedWalletSpec = {
+    networkId: ctx.networkId,
+    ownerKeyHash,
+    settingsSeed: { ...settingsSeed.input },
+    walletSeed: { ...walletSeed.input },
+    walletTokenName: WALLET_TOKEN_NAME,
+    applyDelay: p.applyDelay ?? 86_400_000,
+    config: p.config,
+    vaultAddress: p.vaultAddress,
+  };
+  const s = guardedWalletScripts(spec);
+  const parts: PartEntry[] = [
+    launchParts({
+      script: s.settings,
+      seedUtxo: settingsSeed,
+      datum: {
+        current: walletConfigToData({ members: [ownerKeyHash, OPEN_KEEPER.keyHash], threshold: 1 }),
+        next: null,
+        nextApply: null,
+      },
+      applyAuth: { kind: "key", hash: ownerKeyHash },
+      networkId: ctx.networkId,
+    }),
+    publishReferenceScriptsParts({ scripts: [s.wallet], vaultAddress: p.vaultAddress }),
+  ];
+  const built = await builder(ctx).build(parts, { payer: owner, canSelect: notSeed(spec) });
+  return { spec, built };
+}
+
+const notSeed = (spec: GuardedWalletSpec) => (u: { txHash: string; outputIndex: number }) =>
+  !(u.txHash === spec.walletSeed.txHash && u.outputIndex === spec.walletSeed.outputIndex);
+
+/**
+ * Step 1b (owner-paid): park the guard script as a reference script. It has
+ * its own transaction: the settings, wallet and guard scripts together
+ * exceed the 16 KB transaction limit.
+ */
+export async function publishGuardScript(
+  ctx: CoralContext,
+  owner: CoralWallet,
+  spec: GuardedWalletSpec,
+): Promise<BuiltTx> {
+  const s = guardedWalletScripts(spec);
+  return builder(ctx).build(publishReferenceScriptsParts({ scripts: [s.guard], vaultAddress: spec.vaultAddress }), {
+    payer: owner,
+    canSelect: notSeed(spec),
+  });
+}
+
+/** Find the wallet and guard reference scripts that steps 1 and 1b parked (by script hash). */
+export async function findReferenceScripts(
+  ctx: CoralContext,
+  spec: GuardedWalletSpec,
+  txHashes: string[],
+): Promise<{ wallet: OutRef; guard: OutRef }> {
+  const s = guardedWalletScripts(spec);
+  const outs = (await Promise.all(txHashes.map((h) => ctx.provider.fetchUTxOs(h))))
+    .flat()
+    .filter((u) => u.output.address === spec.vaultAddress && u.output.scriptRef);
+  const byHash = (h: string) =>
+    outs.find((u) => u.output.scriptHash === h) ??
+    outs.find((u) => (u.output.scriptRef ?? "").includes(h === s.walletHash ? s.wallet.code : s.guard.code));
+  const wallet = byHash(s.walletHash);
+  const guardRef = byHash(s.guardHash);
+  if (!wallet || !guardRef) throw new Error("reference scripts not found in the setup transactions");
+  return { wallet: { ...wallet.input }, guard: { ...guardRef.input } };
+}
+
+const WALLET_OUTPUT = "wallet";
+
+/** The wallet datum when Coral is the only spender. */
+export function walletDatum(guardHash: string, state: WatchState[]): WalletDatum {
+  return { spenders: [{ scriptHash: guardHash, data: guardStateToData(state) }], depositors: [] };
+}
+
+function refSource(ref: OutRef, hash: string) {
+  return { reference: ref, scriptHash: hash, version: "V3" as const };
+}
+
+function requireRefs(spec: GuardedWalletSpec) {
+  if (!spec.refs) throw new Error("the wallet's reference scripts are not known yet (run the setup step first)");
+  return spec.refs;
+}
+
+/**
+ * Step 2 (owner-signed): mint the wallet NFT, register the guard as the
+ * wallet's spender with its idle state, and make the first deposit.
+ */
+export async function mintGuardedWallet(
+  ctx: CoralContext,
+  owner: CoralWallet,
+  spec: GuardedWalletSpec,
+  deposit: Asset[] = [],
+): Promise<BuiltTx> {
+  const refs = requireRefs(spec);
+  const s = guardedWalletScripts(spec);
+  const seed = (await walletUtxos(ctx, owner)).find((u) => sameRef(u, spec.walletSeed));
+  if (!seed) throw new Error("the wallet seed UTxO is gone; start again from the setup step");
+  const value: Asset[] = [
+    { unit: "lovelace", quantity: "5000000" },
+    { unit: s.walletUnit, quantity: "1" },
+    ...deposit.filter((a) => a.unit !== "lovelace"),
+  ];
+  const parts: PartEntry[] = [
+    guard.pubKey({ keyHash: spec.ownerKeyHash }),
+    certificate.stakeRegistration({
+      stake: { type: "SCRIPT", value: s.guardHash },
+      witness: { plutus: refSource(refs.guard, s.guardHash), redeemer: { data: mConStr0([]) } },
+    }),
+    mint.plutus({
+      script: refSource(refs.wallet, s.walletHash),
+      redeemer: { data: (tx) => walletMintRedeemer(tx.output(WALLET_OUTPUT)) },
+      assets: { [spec.walletTokenName]: 1n },
+    }),
+    spend.pubKey({ utxo: seed }),
+    output({
+      label: WALLET_OUTPUT,
+      address: s.walletAddress,
+      value,
+      datum: {
+        type: "inline",
+        data: walletDatumToData(walletDatum(s.guardHash, spec.config.watched.map(() => IDLE))),
+      },
+    }),
+  ];
+  return builder(ctx).build(parts, { payer: owner });
+}
+
+/** The wallet as it stands on chain. */
+export type WalletView = {
+  utxo: UTxO;
+  state: WatchState[];
+  balance: (a: AssetId) => bigint;
+};
+
+export async function fetchWallet(ctx: CoralContext, spec: GuardedWalletSpec): Promise<WalletView> {
+  const s = guardedWalletScripts(spec);
+  const utxo = (await ctx.provider.fetchAddressUTxOs(s.walletAddress)).find((u) =>
+    u.output.amount.some((a) => a.unit === s.walletUnit),
+  );
+  if (!utxo) throw new Error("the guarded wallet was not found on chain");
+  if (!utxo.output.plutusData) throw new Error("the wallet UTxO has no inline datum");
+  const datum = deserializeDatum<PlutusJson>(utxo.output.plutusData);
+  const spenders = datum.fields?.[0]?.map ?? [];
+  const entry = spenders.find((e) => e.k.bytes === s.guardHash);
+  if (!entry) throw new Error("Coral is not a spender of this wallet");
+  const state = decodeGuardState(entry.v);
+  const balance = (a: AssetId) => {
+    const unit = a.policy === "" ? "lovelace" : unitOf(a);
+    return BigInt(utxo.output.amount.find((x) => x.unit === unit)?.quantity ?? "0");
+  };
+  return { utxo, state, balance };
+}
+
+/** Deposit into the wallet (anyone may; no spender runs). */
+export async function depositToWallet(
+  ctx: CoralContext,
+  payer: TxWallet,
+  spec: GuardedWalletSpec,
+  deposit: Asset[],
+): Promise<BuiltTx> {
+  const refs = requireRefs(spec);
+  const s = guardedWalletScripts(spec);
+  const w = await fetchWallet(ctx, spec);
+  const value = addAssets(w.utxo.output.amount, deposit);
+  return builder(ctx).build(
+    [
+      spend.plutus({
+        utxo: w.utxo,
+        script: refSource(refs.wallet, s.walletHash),
+        redeemer: { data: (tx) => walletDepositRedeemer(tx.output(WALLET_OUTPUT)) },
+      }),
+      output({
+        label: WALLET_OUTPUT,
+        address: s.walletAddress,
+        value,
+        datum: { type: "inline", data: walletDatumToData(walletDatum(s.guardHash, w.state)) },
+      }),
+    ],
+    { payer },
+  );
+}
+
+export function addAssets(base: Asset[], extra: Asset[]): Asset[] {
+  const m = new Map<string, bigint>();
+  for (const a of [...base, ...extra]) m.set(a.unit, (m.get(a.unit) ?? 0n) + BigInt(a.quantity));
+  return [...m].filter(([, q]) => q !== 0n).map(([unit, q]) => ({ unit, quantity: q.toString() }));
+}
+
+// ------------------------------------------------------------ observing prices
+
+/** Every feed a guard reads, deduplicated. */
+export function configFeeds(config: GuardConfig): Feed[] {
+  const all = [...config.watched, ...config.havens].flatMap((a) =>
+    a.sources.flatMap((s) => (s.quote ? [s.primary, s.quote] : [s.primary])),
+  );
+  const seen = new Set<string>();
+  return all.filter((f) => {
+    const k = unitOf(f.token);
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+}
+
+/** Feed UTxOs located by token, with their decoded readings. */
+export type Observation = Map<string, { utxo: UTxO; reading: Reading }>;
+
+export function observe(config: GuardConfig, feedUtxos: UTxO[]): Observation {
+  const obs: Observation = new Map();
+  for (const f of configFeeds(config)) {
+    const unit = unitOf(f.token);
+    const utxo = feedUtxos.find((u) => u.output.amount.some((a) => a.unit === unit));
+    if (!utxo?.output.plutusData) throw new Error(`no datum found for feed ${unit}`);
+    obs.set(unit, { utxo, reading: decodeFeed(deserializeDatum<PlutusJson>(utxo.output.plutusData), f.layout) });
+  }
+  return obs;
+}
+
+export function assetQuorum(config: GuardConfig, asset: PricedAsset, obs: Observation, upper: number): Quorum {
+  const readings = asset.sources.map((s) =>
+    (s.quote ? [s.primary, s.quote] : [s.primary]).map((f) => obs.get(unitOf(f.token))!.reading),
+  ) as [Reading[], Reading[]];
+  return quorumOf(asset, readings, upper, config.maxFeedAge, config.toleranceBps);
+}
+
+/** The latest upper bound at which every reading is still fresh. */
+export function freshUntil(config: GuardConfig, obs: Observation): number {
+  let until = Number.MAX_SAFE_INTEGER;
+  for (const { reading } of obs.values()) {
+    until = Math.min(until, reading.created + config.maxFeedAge);
+    if (reading.expiry !== undefined) until = Math.min(until, reading.expiry);
+  }
+  return until;
+}
+
+// ------------------------------------------------------------ keeper actions
+
+export type KeeperWindow = {
+  /** Lower bound (POSIX ms, whole seconds). */
+  validFrom: number;
+  /** Upper bound (POSIX ms, whole seconds). */
+  validUntil: number;
+};
+
+/** A validity window starting at `now`, as long as the guard and the feeds allow. */
+export function keeperWindow(config: GuardConfig, obs: Observation, now: number, span = 300_000): KeeperWindow {
+  const validFrom = Math.floor(now / 1000) * 1000;
+  const cap = Math.min(validFrom + Math.min(span, config.maxValidity), freshUntil(config, obs));
+  const validUntil = Math.floor(cap / 1000) * 1000;
+  if (validUntil <= validFrom) throw new Error("the feeds are too old to act on: wait for a fresh observation");
+  return { validFrom, validUntil };
+}
+
+function spendParams(
+  spec: GuardedWalletSpec,
+  w: WalletView,
+  settingsUtxo: UTxO,
+  obs: Observation,
+  win: KeeperWindow,
+  nextState: WatchState[],
+  continuation: Asset[],
+  signer: string,
+): GuardSpendParams {
+  const refs = requireRefs(spec);
+  const s = guardedWalletScripts(spec);
+  return {
+    walletScript: refSource(refs.wallet, s.walletHash),
+    guardScript: refSource(refs.guard, s.guardHash),
+    walletUtxo: w.utxo,
+    settingsUtxo,
+    walletDatum: walletDatum(s.guardHash, w.state),
+    guardHash: s.guardHash,
+    nextState,
+    continuation,
+    signer,
+    feeds: [...new Map([...obs.values()].map((o) => [`${o.utxo.input.txHash}#${o.utxo.input.outputIndex}`, o.utxo])).values()],
+    validFrom: win.validFrom,
+    validUntil: win.validUntil,
+  };
+}
+
+export async function fetchSettingsUtxo(ctx: CoralContext, spec: GuardedWalletSpec): Promise<UTxO> {
+  const s = guardedWalletScripts(spec);
+  const unit = s.settingsPolicy + SETTINGS_TOKEN_NAME;
+  const u = (await ctx.provider.fetchAddressUTxOs(s.settingsAddress)).find((x) =>
+    x.output.amount.some((a) => a.unit === unit),
+  );
+  if (!u) throw new Error("the wallet's members settings were not found");
+  return u;
+}
+
+const replaceAt = <T>(xs: T[], i: number, x: T) => xs.map((y, j) => (j === i ? x : y));
+
+export type KeeperInput = {
+  ctx: CoralContext;
+  /** Pays the fee (and, to evacuate, the haven coin); gets the change. */
+  keeper: TxWallet;
+  spec: GuardedWalletSpec;
+  feedUtxos: UTxO[];
+  now: number;
+  /** The member key that signs; the open-keeper key by default. */
+  signer?: string;
+  /** Longest validity window to ask for (ms); an arm starts the clock at its end. */
+  span?: number;
+};
+
+async function keeperContext(k: KeeperInput) {
+  const [w, settingsUtxo] = await Promise.all([fetchWallet(k.ctx, k.spec), fetchSettingsUtxo(k.ctx, k.spec)]);
+  const obs = observe(k.spec.config, k.feedUtxos);
+  const win = keeperWindow(k.spec.config, obs, k.now, k.span);
+  return { w, settingsUtxo, obs, win, signer: k.signer ?? OPEN_KEEPER.keyHash };
+}
+
+/** Start the clock on a watched coin both sources show at or below its line. */
+export async function arm(k: KeeperInput, watchIx: number): Promise<BuiltTx> {
+  const { w, settingsUtxo, obs, win, signer } = await keeperContext(k);
+  const next = replaceAt(w.state, watchIx, { ...w.state[watchIx], armedAt: BigInt(win.validUntil) });
+  const p = spendParams(k.spec, w, settingsUtxo, obs, win, next, w.utxo.output.amount, signer);
+  return builder(k.ctx).build(armParts(p, watchIx), { payer: k.keeper });
+}
+
+/** Stop the clock once both sources show the coin above its line again. */
+export async function disarm(k: KeeperInput, watchIx: number): Promise<BuiltTx> {
+  const { w, settingsUtxo, obs, win, signer } = await keeperContext(k);
+  const next = replaceAt(w.state, watchIx, { ...w.state[watchIx], armedAt: 0n });
+  const p = spendParams(k.spec, w, settingsUtxo, obs, win, next, w.utxo.output.amount, signer);
+  return builder(k.ctx).build(disarmParts(p, watchIx), { payer: k.keeper });
+}
+
+/** What an evacuation at `lower` may take and must pay. */
+export type EvacuationQuote = {
+  /** Impaired coin taken from the wallet. */
+  take: bigint;
+  /** Haven coin owed to the harbor. */
+  owed: bigint;
+  discountBps: number;
+  next: WatchState;
+};
+
+export function quoteEvacuation(
+  config: GuardConfig,
+  state: WatchState,
+  balance: bigint,
+  watched: Quorum,
+  haven: Quorum,
+  watchIx: number,
+  havenIx: number,
+  lower: number,
+  want?: bigint,
+): EvacuationQuote {
+  const w = config.watched[watchIx];
+  const h = config.havens[havenIx];
+  const L = BigInt(lower);
+  const newWindow = L >= state.windowStart + BigInt(config.fillWindow);
+  const start = newWindow ? L : state.windowStart;
+  const base = newWindow ? balance : state.windowBase;
+  const already = newWindow ? 0n : state.filled;
+  const room = (base * BigInt(config.fillBps)) / BPS - already;
+  let take = room < balance ? room : balance;
+  if (want !== undefined && want < take) take = want;
+  const discount = discountBps(
+    lower - Number(state.armedAt + BigInt(config.armDelay)),
+    config.auctionLen,
+    config.discountMinBps,
+    config.discountMaxBps,
+  );
+  const owed = take > 0n ? requiredPayout(take, watched.high, w.scale, haven.low, h.scale, discount) : 0n;
+  return {
+    take,
+    owed,
+    discountBps: discount,
+    next: { armedAt: state.armedAt, windowStart: start, windowBase: base, filled: already + take },
+  };
+}
+
+/**
+ * Swap up to the window's allowance of an impaired coin out of the wallet,
+ * paying the harbor in a healthy haven coin, priced against the guard. The
+ * keeper keeps the impaired coin and pays the haven coin.
+ */
+export async function evacuate(
+  k: KeeperInput & {
+    harborAddress: string;
+    /** Take at most this much of the impaired coin. */
+    want?: bigint;
+    /** Pay this much haven coin instead of the quoted amount (testing: the guard rejects less). */
+    payout?: bigint;
+  },
+  watchIx: number,
+  havenIx: number,
+): Promise<{ built: BuiltTx; quote: EvacuationQuote }> {
+  const { w, settingsUtxo, obs, win, signer } = await keeperContext(k);
+  const cfg = k.spec.config;
+  const watchedAsset = cfg.watched[watchIx];
+  const havenAsset = cfg.havens[havenIx];
+  const quote = quoteEvacuation(
+    cfg,
+    w.state[watchIx],
+    w.balance(watchedAsset.asset),
+    assetQuorum(cfg, watchedAsset, obs, win.validUntil),
+    assetQuorum(cfg, havenAsset, obs, win.validUntil),
+    watchIx,
+    havenIx,
+    win.validFrom,
+    k.want,
+  );
+  if (quote.take <= 0n) throw new Error("nothing may be evacuated in this window yet");
+  const continuation = addAssets(w.utxo.output.amount, [
+    { unit: unitOf(watchedAsset.asset), quantity: (-quote.take).toString() },
+  ]);
+  const next = replaceAt(w.state, watchIx, quote.next);
+  const p = spendParams(k.spec, w, settingsUtxo, obs, win, next, continuation, signer);
+  const parts = evacuateParts({
+    ...p,
+    watchIx,
+    havenIx,
+    harborAddress: k.harborAddress,
+    payout: { unit: unitOf(havenAsset.asset), quantity: (k.payout ?? quote.owed).toString() },
+  });
+  return { built: await builder(k.ctx).build(parts, { payer: k.keeper }), quote };
+}
+
+/** The owner pays out of the wallet freely (the guard's `OwnerAction`). */
+export async function ownerWithdraw(
+  ctx: CoralContext,
+  owner: TxWallet,
+  spec: GuardedWalletSpec,
+  p: { payoutAddress: string; payout: Asset[]; validFrom: number; validUntil: number; resetState?: boolean },
+): Promise<BuiltTx> {
+  const refs = requireRefs(spec);
+  const s = guardedWalletScripts(spec);
+  const [w, settingsUtxo] = await Promise.all([fetchWallet(ctx, spec), fetchSettingsUtxo(ctx, spec)]);
+  const continuation = addAssets(
+    w.utxo.output.amount,
+    p.payout.map((a) => ({ unit: a.unit, quantity: (-BigInt(a.quantity)).toString() })),
+  );
+  const parts = ownerSpendParts({
+    walletScript: refSource(refs.wallet, s.walletHash),
+    guardScript: refSource(refs.guard, s.guardHash),
+    walletUtxo: w.utxo,
+    settingsUtxo,
+    walletDatum: walletDatum(s.guardHash, w.state),
+    guardHash: s.guardHash,
+    nextState: p.resetState ? w.state.map(() => IDLE) : w.state,
+    continuation,
+    ownerKeyHash: spec.ownerKeyHash,
+    payoutAddress: p.payoutAddress,
+    payout: p.payout,
+    validFrom: p.validFrom,
+    validUntil: p.validUntil,
+  });
+  return builder(ctx).build(parts, { payer: owner });
+}
+
+// ------------------------------------------------------------ persistence
+
+/** JSON with bigints (configs and specs hold them). */
+export const toJson = (v: unknown) =>
+  JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? { $bigint: x.toString() } : x), 2);
+
+export const fromJson = <T>(s: string): T =>
+  JSON.parse(s, (_k, x) => (x && typeof x === "object" && typeof x.$bigint === "string" ? BigInt(x.$bigint) : x));
+
+export type { PlutusScript };

@@ -1,0 +1,283 @@
+import { existsSync } from "node:fs";
+
+import { config as loadDotenv } from "dotenv";
+import { type BuiltTx, deserializeAddress, deserializeDatum, MeshWallet, YaciProvider } from "@meshsdk/core";
+import { describe, expect, it } from "vitest";
+
+import { hasBundledBlueprint } from "../contract.js";
+import { resolveNetwork, waitForTx, waitUntil } from "../node.js";
+import { chainTime } from "../settings.js";
+import {
+  arm,
+  CALM_MARKET,
+  type CoralContext,
+  DEMO_SCALE,
+  type DemoDeployment,
+  demoCoin,
+  demoPricedAsset,
+  deployDemo,
+  depositToWallet,
+  disarm,
+  evacuate,
+  fetchDemoFeeds,
+  fetchWallet,
+  findReferenceScripts,
+  type GuardedWalletSpec,
+  guardedWalletScripts,
+  type Market,
+  mintGuardedWallet,
+  OPEN_KEEPER,
+  openKeeperSigner,
+  ownerWithdraw,
+  publishGuardScript,
+  r,
+  sendCoins,
+  setupGuardedWallet,
+  updateDemoFeeds,
+  vaultAddressFor,
+} from "./client.js";
+import type { GuardConfig } from "./data.js";
+
+// Coral end to end on a local Yaci devnet: deploy the demo coins and feeds,
+// create a guarded wallet, depeg a coin, arm, evacuate (rate limited and
+// priced by the guard), recover, disarm, and withdraw as the owner, with the
+// guard's refusals checked along the way. Gated like the template's test: it
+// runs only when a devnet is up (INDEXER_URL) and the blueprint is built.
+
+for (const path of ["../.env", ".env.local", ".env"]) {
+  if (existsSync(path)) loadDotenv({ path, override: false });
+}
+
+const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
+const canRun = indexerUrl !== "" && hasBundledBlueprint();
+
+const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90, ms = 1000): Promise<T> {
+  let last!: T;
+  for (let i = 0; i < tries; i++) {
+    try {
+      last = await fn();
+      if (ok(last)) return last;
+    } catch {
+      // not there yet
+    }
+    await wait(ms);
+  }
+  throw new Error("timed out waiting for the devnet");
+}
+
+const units = (n: number) => BigInt(n) * DEMO_SCALE;
+
+/** Expect the guard (script evaluation) to refuse: not any other build error. */
+async function refused(p: Promise<unknown>, why: string) {
+  const err = await p.then(
+    () => new Error(`expected a refusal: ${why}`),
+    (e: unknown) => e as Error,
+  );
+  const msg = String((err as Error)?.message ?? err);
+  if (process.env.CORAL_E2E_VERBOSE) console.log(`refused (${why}):`, msg.slice(0, 300));
+  // The Coral guard is the only withdrawal: its script is the one that refuses.
+  expect(msg, why).toMatch(/withdrawal: script evaluation failed/);
+  expect(msg, why).not.toMatch(/expected a refusal/);
+}
+
+(canRun ? describe : describe.skip)("Coral on a Yaci devnet", () => {
+  it("arms, evacuates within its limits, disarms, and lets the owner out", async () => {
+    const provider = new YaciProvider(indexerUrl, adminUrl);
+
+    async function newWallet(topups: string[]) {
+      const brewed = MeshWallet.brew();
+      const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+      const wallet = new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } });
+      await wallet.init();
+      const address = await wallet.getChangeAddress();
+      for (const ada of topups) await provider.addressTopup(address, ada);
+      await poll(() => provider.fetchAddressUTxOs(address), (u) => u.length >= topups.length);
+      return { wallet, address, keyHash: deserializeAddress(address).pubKeyHash, words };
+    }
+
+    const operator = await newWallet(["10", "5000"]);
+    const owner = await newWallet(["10", "20", "5000"]);
+    const keeper = await newWallet(["10", "5000"]);
+
+    const network = await resolveNetwork(
+      { network: "preview", networkId: 0, provider: { kind: "yaci", url: indexerUrl, adminUrl }, mnemonic: operator.words },
+      provider,
+    );
+    const ctx: CoralContext = { provider, network, networkId: 0 };
+
+    const submit = async (built: BuiltTx, signers: Parameters<BuiltTx["sign"]>[0] = undefined) => {
+      await built.sign(signers);
+      await built.submit();
+      await waitForTx(provider, built.txHash);
+      return built.txHash;
+    };
+
+    // The open-keeper constant is the key it claims to be.
+    const okw = new MeshWallet({ networkId: 0, key: { type: "cli", payment: `5820${OPEN_KEEPER.signingKey}` } });
+    await okw.init();
+    expect(deserializeAddress(await okw.getChangeAddress()).pubKeyHash).toBe(OPEN_KEEPER.keyHash);
+
+    // ---- demo environment: three coins, seven feeds
+    const now0 = await chainTime(provider);
+    const demo = await deployDemo(ctx, operator.wallet, { market: CALM_MARKET, now: now0, supply: units(1_000_000) });
+    await submit(demo.built);
+    const d: DemoDeployment = demo.deployment;
+    const USDA = demoCoin(d, "USDA");
+    const DJED = demoCoin(d, "DJED");
+    const USDM = demoCoin(d, "USDM");
+    const unit = (a: { policy: string; name: string }) => a.policy + a.name;
+
+    const publish = async (market: Market) =>
+      submit(await updateDemoFeeds(ctx, operator.wallet, d, { market, now: await chainTime(provider) }));
+
+    await submit(
+      await sendCoins(ctx, operator.wallet, owner.address, [
+        { unit: "lovelace", quantity: "5000000" },
+        { unit: unit(USDA), quantity: units(1_000).toString() },
+        { unit: unit(DJED), quantity: units(500).toString() },
+      ]),
+    );
+    await submit(
+      await sendCoins(ctx, operator.wallet, keeper.address, [
+        { unit: "lovelace", quantity: "5000000" },
+        { unit: unit(USDM), quantity: units(10_000).toString() },
+      ]),
+    );
+
+    // ---- the owner creates a guarded wallet
+    const config: GuardConfig = {
+      owner: { kind: "key", hash: owner.keyHash },
+      harbor: { kind: "key", hash: owner.keyHash },
+      watched: [demoPricedAsset(d, "USDA", r(97, 100)), demoPricedAsset(d, "DJED", r(97, 100))],
+      havens: [demoPricedAsset(d, "USDM", r(99, 100))],
+      armDelay: 10_000,
+      maxValidity: 600_000,
+      maxFeedAge: 600_000,
+      toleranceBps: 100,
+      fillBps: 5_000,
+      fillWindow: 3_600_000,
+      discountMinBps: 50,
+      discountMaxBps: 300,
+      auctionLen: 600_000,
+    };
+    const setup = await setupGuardedWallet(ctx, owner.wallet, {
+      config,
+      vaultAddress: vaultAddressFor(d.operatorKeyHash, 0),
+      applyDelay: 0,
+    });
+    const setupHash = await submit(setup.built);
+    const guardRefHash = await submit(await publishGuardScript(ctx, owner.wallet, setup.spec));
+    const spec: GuardedWalletSpec = {
+      ...setup.spec,
+      refs: await findReferenceScripts(ctx, setup.spec, [setupHash, guardRefHash]),
+    };
+    await submit(
+      await mintGuardedWallet(ctx, owner.wallet, spec, [{ unit: unit(USDA), quantity: units(1_000).toString() }]),
+    );
+    await submit(await depositToWallet(ctx, owner.wallet, spec, [{ unit: unit(DJED), quantity: units(500).toString() }]));
+
+    let w = await fetchWallet(ctx, spec);
+    expect(w.state.map((s) => s.armedAt)).toEqual([0n, 0n]);
+    expect(w.balance(USDA)).toBe(units(1_000));
+    expect(w.balance(DJED)).toBe(units(500));
+
+    const feeds = async () => Object.values(await fetchDemoFeeds(ctx, d));
+    const keeperIn = async (span?: number) => ({
+      ctx,
+      keeper: keeper.wallet,
+      spec,
+      feedUtxos: await feeds(),
+      now: await chainTime(provider),
+      span,
+    });
+    const asKeeper = { signers: [keeper.wallet, openKeeperSigner()] };
+
+    // ---- refusals while the market is calm
+    await refused(arm(await keeperIn(), 0), "arm while calm");
+
+    // ---- USDA depegs to $0.90 on both sources
+    await publish({ ...CALM_MARKET, USDA: r(90, 100) });
+    // Arming a coin that is still healthy (DJED) is refused.
+    await refused(arm(await keeperIn(), 1), "arm a healthy coin");
+    await submit(await arm(await keeperIn(30_000), 0), asKeeper);
+    w = await fetchWallet(ctx, spec);
+    const armedAt = Number(w.state[0].armedAt);
+    expect(armedAt).toBeGreaterThan(0);
+    expect(w.state[1].armedAt).toBe(0n);
+
+    // Before the arm delay has passed, evacuating is refused.
+    await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0), "evacuate before the arm delay");
+
+    await waitUntil(provider, armedAt + config.armDelay + 1_000);
+    // Refresh the feeds so the window can run well past the arm.
+    await publish({ ...CALM_MARKET, USDA: r(90, 100) });
+
+    // Underpaying the harbor is refused.
+    const probe = await evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0);
+    await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address, payout: probe.quote.owed - 1n }, 0, 0), "underpay the harbor");
+    // Paying the wrong harbor is refused.
+    await refused(evacuate({ ...(await keeperIn()), harborAddress: keeper.address }, 0, 0), "pay the wrong harbor");
+
+    // ---- the evacuation: half the USDA (the window's allowance) for USDM
+    const ownerUsdmBefore = await balanceOf(owner.address, unit(USDM));
+    const ev = await evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0);
+    expect(ev.quote.take).toBe(units(500));
+    // $450 of USDA at $0.90, paid in USDM at $1.00, less a 0.5-3% discount.
+    expect(ev.quote.owed).toBeGreaterThanOrEqual((units(450) * 9_700n) / 10_000n);
+    expect(ev.quote.owed).toBeLessThanOrEqual((units(450) * 9_950n) / 10_000n);
+    const evHash = await submit(ev.built, asKeeper);
+
+    w = await fetchWallet(ctx, spec);
+    expect(w.balance(USDA)).toBe(units(500));
+    expect(w.state[0].filled).toBe(units(500));
+    expect(w.state[0].windowBase).toBe(units(1_000));
+    const ownerUsdmAfter = await poll(
+      () => balanceOf(owner.address, unit(USDM)),
+      (b) => b > ownerUsdmBefore,
+    );
+    expect(ownerUsdmAfter - ownerUsdmBefore).toBe(ev.quote.owed);
+    // The harbor payout is tagged with the wallet input it settles.
+    const harborOut = (await provider.fetchUTxOs(evHash)).find((u) => u.output.address === owner.address);
+    expect(harborOut?.output.plutusData).toBeDefined();
+    expect(deserializeDatum(harborOut!.output.plutusData!).fields?.[0]?.bytes).toBeDefined();
+
+    // The window's allowance is used up.
+    await expect(evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0)).rejects.toThrow(
+      /nothing may be evacuated/,
+    );
+
+    // ---- USDA recovers: disarm
+    await publish(CALM_MARKET);
+    await submit(await disarm(await keeperIn(), 0), asKeeper);
+    w = await fetchWallet(ctx, spec);
+    expect(w.state[0].armedAt).toBe(0n);
+
+    // ---- the owner takes DJED out freely
+    const t = await chainTime(provider);
+    await submit(
+      await ownerWithdraw(ctx, owner.wallet, spec, {
+        payoutAddress: owner.address,
+        payout: [
+          { unit: "lovelace", quantity: "2000000" },
+          { unit: unit(DJED), quantity: units(200).toString() },
+        ],
+        validFrom: t,
+        validUntil: t + 300_000,
+      }),
+    );
+    w = await fetchWallet(ctx, spec);
+    expect(w.balance(DJED)).toBe(units(300));
+    expect(guardedWalletScripts(spec).walletAddress).toBe(w.utxo.output.address);
+
+    async function balanceOf(address: string, u: string) {
+      const utxos = await provider.fetchAddressUTxOs(address);
+      return utxos.reduce(
+        (n, x) => n + BigInt(x.output.amount.find((a) => a.unit === u)?.quantity ?? "0"),
+        0n,
+      );
+    }
+  }, 900_000);
+});

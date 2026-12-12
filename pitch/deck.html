@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Coral pitch</title>
+<!-- Source of pitch/coral-pitch.pdf. Render: node pitch/render.cjs -->
+<style>
+@font-face { font-family: "Bricolage"; src: url("../frontend/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wdth-normal.woff2"); font-weight: 200 800; font-stretch: 75% 100%; }
+@font-face { font-family: "Public Sans"; src: url("../frontend/node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2"); font-weight: 100 900; }
+@page { size: 1280px 720px; margin: 0; }
+:root { --shoal:#e6eced; --foam:#fff; --ink:#0f2a36; --depth:#4a6470; --mist:#c9d5d8; --coral:#ee5d50; --coral-ink:#b8382d; --kelp:#2b7a68; --water:#9fc2c6; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Public Sans", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+.slide { width: 1280px; height: 720px; padding: 64px 80px 56px; background: var(--shoal); position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+.slide.dark { background: var(--ink); color: var(--foam); }
+h1, h2 { font-family: "Bricolage"; font-weight: 700; font-stretch: 85%; letter-spacing: -0.03em; margin: 0; }
+h1 { font-size: 88px; line-height: 0.96; max-width: 15ch; }
+h2 { font-size: 52px; line-height: 1.02; max-width: 22ch; margin-bottom: 28px; }
+p { margin: 0; }
+.lead { font-size: 26px; line-height: 1.4; color: var(--depth); max-width: 44ch; }
+.dark .lead { color: var(--mist); }
+.foot { position: absolute; left: 80px; right: 80px; bottom: 26px; display: flex; justify-content: space-between; font-size: 14px; color: var(--depth); }
+.dark .foot { color: var(--water); }
+.foot img { height: 20px; vertical-align: -5px; margin-right: 8px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; flex: 1; align-items: start; }
+.cols.wide-left { grid-template-columns: 1.2fr 1fr; }
+.stat { font-family: "Bricolage"; font-weight: 700; font-stretch: 85%; font-size: 64px; letter-spacing: -0.03em; line-height: 1; }
+.stat.coral { color: var(--coral-ink); }
+.stat-label { font-size: 19px; color: var(--depth); margin-top: 8px; line-height: 1.35; max-width: 26ch; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 12px; }
+ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 20px; font-size: 23px; line-height: 1.35; }
+ul.plain li b { display: block; font-family: "Bricolage"; font-stretch: 85%; font-size: 26px; letter-spacing: -0.02em; }
+ul.plain li span { color: var(--depth); }
+.panel { background: var(--foam); border-radius: 24px; padding: 20px; }
+.panel img { width: 100%; display: block; border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 20px; }
+th { text-align: left; font-weight: 500; color: var(--depth); font-size: 16px; padding: 0 12px 10px 0; border-bottom: 2px solid var(--ink); }
+td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--mist); vertical-align: top; }
+td.num, th.num { text-align: right; }
+.yes { color: var(--kelp); font-weight: 600; }
+.no { color: var(--depth); }
+.hl td { background: var(--foam); font-weight: 600; }
+.note { font-size: 15px; color: var(--depth); margin-top: 14px; line-height: 1.4; max-width: 90ch; }
+.tag { display: inline-block; font-size: 15px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--foam); margin-right: 6px; }
+.big-line { height: 4px; background: var(--coral); margin: 28px 0 24px; width: 140px; }
+.ask { font-family: "Bricolage"; font-weight: 700; font-stretch: 85%; font-size: 40px; letter-spacing: -0.02em; line-height: 1.12; max-width: 30ch; }
+</style>
+</head>
+<body>
+
+<!-- 1 Title -->
+<section class="slide dark">
+  <div style="display:flex;align-items:center;gap:18px;margin-bottom:auto">
+    <img src="../brand/coral-mark.svg" width="64" height="64" alt="" />
+    <span style="font-family:Bricolage;font-weight:700;font-stretch:85%;font-size:40px;letter-spacing:-0.02em">Coral</span>
+  </div>
+  <h1>Your stablecoins step aside when they lose their peg.</h1>
+  <div class="big-line"></div>
+  <p class="lead">Automatic depeg protection inside a Cardano smart wallet. The contract decides when a coin may leave, how much, and at what price.</p>
+  <div class="foot"><span>Cardano DevX Hackathon 2026</span><span>github.com/UEddy/Coral</span></div>
+</section>
+
+<!-- 2 Problem -->
+<section class="slide">
+  <h2>Holders of Cardano stablecoins have no automatic way out of a depeg.</h2>
+  <div class="stats">
+    <div><div class="stat coral">$0.945</div><div class="stat-label">USDA, January 2026</div></div>
+    <div><div class="stat coral">$0.967</div><div class="stat-label">DJED, November 2026</div></div>
+    <div><div class="stat coral">$6M+</div><div class="stat-label">lost in one rushed swap into a USDA pool of about $1.9M (Nov 2025)</div></div>
+  </div>
+  <p class="lead" style="margin-top:44px">Today a holder watches the price, hands keys to a bot, or moves to an exchange. Selling late and all at once into a thin pool turns a small depeg into a large loss.</p>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>2</span></div>
+</section>
+
+<!-- 3 Solution -->
+<section class="slide">
+  <div class="cols wide-left">
+    <div>
+      <h2>Coral puts the exit inside the wallet.</h2>
+      <ul class="plain">
+        <li><b>Two sources must agree</b><span>Charli3- and Orcfax-style feeds, fresh, within 1%</span></li>
+        <li><b>Arm, then wait</b><span>one bad reading cannot trigger a sale</span></li>
+        <li><b>Leave in slices</b><span>part of the balance per window, never all at once</span></li>
+        <li><b>Paid in the same transaction</b><span>a healthy stablecoin, at the cautious price</span></li>
+      </ul>
+    </div>
+    <div class="panel"><img src="img/tide-board.png" alt="Live tide board from the Coral app on preprod" /></div>
+  </div>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>3</span></div>
+</section>
+
+<!-- 4 Proof -->
+<section class="slide">
+  <h2 style="max-width:none;margin-bottom:12px">It already ran a depeg on preprod.</h2>
+  <p class="lead" style="max-width:70ch;font-size:21px;margin-bottom:18px">USDA pushed to $0.90. The open keeper armed, swapped out 500, 250 and 125 USDA in three windows as its discount rose from 0.51% to 2.28%, then disarmed. Each transaction passed the guard on chain.</p>
+  <table style="font-size:19px"><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>USDA falls to $0.90</b></td><td style="color:var(--depth);font-size:17px">both sources updated</td><td class="num" style="font-size:15px;color:var(--depth)">91cf539d…13fa</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Arm</b></td><td style="color:var(--depth);font-size:17px">both below the line; nothing leaves</td><td class="num" style="font-size:15px;color:var(--depth)">6033a156…e916</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 500 USDA</b></td><td style="color:var(--depth);font-size:17px">≥ 447.705 USDM to the owner, discount 0.51%</td><td class="num" style="font-size:15px;color:var(--depth)">89874b52…dfdf</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 250 USDA</b></td><td style="color:var(--depth);font-size:17px">half of what was left, discount 1.40%</td><td class="num" style="font-size:15px;color:var(--depth)">8d0863f9…9330</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Swap out 125 USDA</b></td><td style="color:var(--depth);font-size:17px">half again, discount 2.28%</td><td class="num" style="font-size:15px;color:var(--depth)">7907ddb1…27a3</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Feeds</td><td><b>USDA back to $1</b></td><td style="color:var(--depth);font-size:17px">both sources updated</td><td class="num" style="font-size:15px;color:var(--depth)">5c516739…0795</td></tr><tr><td style="color:var(--kelp);font-weight:600;font-size:16px">Keeper</td><td><b>Disarm</b></td><td style="color:var(--depth);font-size:17px">both above the line; swaps stop</td><td class="num" style="font-size:15px;color:var(--depth)">e2510abf…d6fa</td></tr><tr><td style="color:var(--depth);font-weight:600;font-size:16px">Owner</td><td><b>Withdraw 100 DJED</b></td><td style="color:var(--depth);font-size:17px">owner signs; the guard steps aside</td><td class="num" style="font-size:15px;color:var(--depth)">3ccf5bf7…e4b6</td></tr></table>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>4</span></div>
+</section>
+
+<!-- 5 Evidence -->
+<section class="slide">
+  <h2>Five real depegs, replayed under Coral's rules.</h2>
+  <table>
+    <tr><th>100,000 coins, line $0.90</th><th class="num">Low</th><th class="num">Hold</th><th class="num">Coral</th></tr>
+    <tr class="hl"><td>UST collapse, May 2022</td><td class="num">$0.050</td><td class="num">$15,707</td><td class="num">$77,217</td></tr>
+    <tr><td>USDC after SVB, March 2023</td><td class="num">$0.805</td><td class="num">$100,003</td><td class="num">$100,003</td></tr>
+    <tr><td>USDA, January 2026</td><td class="num">$0.945</td><td class="num">$99,973</td><td class="num">$99,973</td></tr>
+    <tr><td>DJED, November 2026</td><td class="num">$0.967</td><td class="num">$108,357</td><td class="num">$108,357</td></tr>
+    <tr><td>USDA, December 2026</td><td class="num">$0.962</td><td class="num">$100,157</td><td class="num">$100,157</td></tr>
+  </table>
+  <p class="note">Level with holding when the coin recovers; most of the value kept when it does not. A higher line protects more and costs more: at $0.97 Coral gives up $5.8k (USDA) and $12.1k (USDC). An instant stop-loss with no slippage does better in all five, but needs custody and a deep market. Hourly data from Coinbase, Bitstamp and CoinGecko.</p>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>5</span></div>
+</section>
+
+<!-- 6 Why now -->
+<section class="slide">
+  <h2>Why this is possible now, and not before.</h2>
+  <ul class="plain" style="max-width:54ch">
+    <li><b>Smart wallets with spender scripts</b><span>ContractsLibrary lets a rule run inside the wallet on each spend. Coral is one such rule.</span></li>
+    <li><b>Two independent oracle networks</b><span>Charli3 and Orcfax both publish prices on chain, so a two-source quorum is practical.</span></li>
+    <li><b>Repeated small depegs</b><span>Three Cardano depegs in 2026 alone, each a day of manual decisions for holders.</span></li>
+  </ul>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>6</span></div>
+</section>
+
+<!-- 7 Who and what -->
+<section class="slide">
+  <div class="cols">
+    <div>
+      <h2>Treasuries need it first.</h2>
+      <ul class="plain">
+        <li><b>Buyers and users now</b><span>DAO and project treasuries, and funds holding stablecoins on Cardano. They cannot watch a screen all weekend.</span></li>
+        <li><b>Later</b><span>Retail holders, through wallet integrations. Early revenue does not depend on them.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h2 style="font-size:34px">What we ship</h2>
+      <ul class="plain" style="font-size:20px">
+        <li><span><b style="font-size:21px">Open-source Aiken validators</b>the guard, plus demo feeds and coins</span></li>
+        <li><span><b style="font-size:21px">TypeScript SDK and keeper bot</b>built on MeshJS</span></li>
+        <li><span><b style="font-size:21px">Web app</b>live gauges, wallet actions, incident replay</span></li>
+        <li><span><b style="font-size:21px">Not</b>an exchange, an insurer or a custodian</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>7</span></div>
+</section>
+
+<!-- 8 Business model -->
+<section class="slide">
+  <h2>One model: a yearly fee on the balance Coral guards.</h2>
+  <div class="cols">
+    <div>
+      <div class="stat">0.30% <span style="font-size:32px">a year</span></div>
+      <div class="stat-label">of each guarded balance, collected by the guard in a fee output on chain (roadmap). Keepers are paid separately by the market, through the swap discount.</div>
+      <p class="note" style="font-size:17px">A treasury guarding $1M pays $3,000 a year: less than one rushed exit at a 1% loss.</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>Assumptions, per year</th><th class="num"></th></tr>
+        <tr><td>Keeper servers, chain data plan</td><td class="num">$2,400</td></tr>
+        <tr><td>Part-time maintenance</td><td class="num">$24,000</td></tr>
+        <tr class="hl"><td>Break-even guarded balance</td><td class="num">$8.8M</td></tr>
+      </table>
+      <p class="note">$8.8M is about 15% of Cardano stablecoins today (~$57M, DefiLlama, Nov 2026). The audit is a one-off cost, funded outside fees.</p>
+    </div>
+  </div>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>8</span></div>
+</section>
+
+<!-- 9 Market -->
+<section class="slide">
+  <h2>Small on Cardano today, and the design is not Cardano-only.</h2>
+  <table style="max-width:900px">
+    <tr><th>Bottom-up, guarded balance</th><th class="num">Treasuries</th><th class="num">Avg. guarded</th><th class="num">Fees / year</th></tr>
+    <tr><td>Year 1: design partners</td><td class="num">5</td><td class="num">$400k</td><td class="num">$6,000</td></tr>
+    <tr class="hl"><td>Break-even</td><td class="num">22</td><td class="num">$400k</td><td class="num">$26,400</td></tr>
+    <tr><td>A third of today's Cardano supply</td><td class="num">n/a</td><td class="num">$19M total</td><td class="num">$57,000</td></tr>
+  </table>
+  <p class="note" style="font-size:18px;max-width:62ch">Coral earns more as Cardano's stablecoin supply grows. The same guard pattern fits any chain with smart-wallet spenders and two price oracles, where stablecoin balances are far larger. These figures are scenarios, not forecasts.</p>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>9</span></div>
+</section>
+
+<!-- 10 Competition -->
+<section class="slide">
+  <h2>The alternatives each give something up.</h2>
+  <table>
+    <tr><th></th><th>Keeps custody</th><th>Acts while you sleep</th><th>Checks two prices</th><th>Avoids one big dump</th></tr>
+    <tr><td>Watch and sell by hand</td><td class="yes">yes</td><td class="no">no</td><td class="no">you decide</td><td class="no">rarely</td></tr>
+    <tr><td>Exchange stop-loss</td><td class="no">no</td><td class="yes">yes</td><td class="no">one venue</td><td class="no">no</td></tr>
+    <tr><td>Bot holding your keys</td><td class="no">no</td><td class="yes">yes</td><td class="no">depends</td><td class="no">depends</td></tr>
+    <tr><td>DEX limit order</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">no</td><td class="no">no</td></tr>
+    <tr class="hl"><td>Coral</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes, on chain</td><td class="yes">yes, by window</td></tr>
+  </table>
+  <p class="note">The trade-off: Coral exits in slices, so a crash in a single hour costs it more than an instant sale would.</p>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>10</span></div>
+</section>
+
+<!-- 11 Road to mainnet -->
+<section class="slide">
+  <h2>From preprod to mainnet in three steps.</h2>
+  <ul class="plain" style="max-width:60ch">
+    <li><b>1. Live oracles</b><span>Read real Charli3 and Orcfax outputs in place of the demo feeds; add the fee output.</span></li>
+    <li><b>2. Review and audit</b><span>Contract review with the ContractsLibrary team, then an external audit.</span></li>
+    <li><b>3. Two design partners</b><span>Treasuries that hold Cardano stablecoins, guarded on mainnet with small balances first.</span></li>
+  </ul>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>11</span></div>
+</section>
+
+<!-- 12 Team and ask -->
+<section class="slide dark">
+  <h2>The ask</h2>
+  <p class="ask">The Cardano Foundation's mainnet support and alwaystrue's technical help, to ship Coral on mainnet with live oracles and two treasury partners.</p>
+  <div class="big-line"></div>
+  <p class="lead">Built by UEddy during the hackathon: three validators with 469 on-chain checks, a devnet end-to-end test, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>github.com/UEddy/Coral</span></div>
+</section>
+
+</body>
+</html>

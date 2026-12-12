@@ -10,6 +10,8 @@ Coral is a spender for the [contracts-library](https://github.com/input-output-h
 
 Built for the Cardano DevX Hackathon 2026. This is unaudited hackathon code running on preprod. Do not use it with real funds.
 
+**Pitch:** [`pitch/coral-pitch.pdf`](pitch/coral-pitch.pdf) (source `pitch/deck.html`, render with `node pitch/render.cjs`).
+
 ## Team
 
 - UEddy ([github.com/UEddy](https://github.com/UEddy))
@@ -119,6 +121,7 @@ on-chain/    Aiken: coral_guard, coral_feed, mock_stable, lib/coral (pricing, or
 off-chain/   MeshJS: encoders, a bigint mirror of the on-chain pricing, transaction parts, client, keeper, CLI, replay
 frontend/    Vite + React web app on preprod
 brand/       logo mark, lockup and social card
+pitch/       pitch deck (PDF and its HTML source)
 devnet/      Yaci DevKit local chain and smoke test
 blueprint/   CIP-57 blueprint written by the on-chain build (plutus.json)
 spec/        Coral specification and threat model

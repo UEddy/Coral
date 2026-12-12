@@ -14,6 +14,14 @@ Built for the Cardano DevX Hackathon 2026. This is unaudited hackathon code runn
 
 **Pitch:** [`pitch/coral-pitch.pdf`](pitch/coral-pitch.pdf) (source `pitch/deck.html`, render with `node pitch/render.cjs`).
 
+## Who it's for
+
+- **DAO and project treasuries, and funds holding stablecoins on Cardano.** They need it first: nobody watches a screen all weekend, and a large exit through a thin pool can lose more than the depeg itself.
+- **Keepers.** Anyone who runs the open keeper earns the swap discount, less the protocol fee, for doing the selling.
+- **Retail holders, later,** through wallet integrations. Any holder can use it today, but early revenue does not depend on them.
+
+Coral is not an exchange, an insurer or a custodian. Your coins stay in your own smart wallet until a swap pays you for them.
+
 ## Team
 
 Team name: **Eddy**

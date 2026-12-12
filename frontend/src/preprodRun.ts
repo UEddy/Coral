@@ -5,12 +5,13 @@
 export type RunStep = { step: string; detail: string; tx: string; kind: "operator" | "keeper" | "owner" };
 
 export const PREPROD_RUN: RunStep[] = [
-  { step: "USDA falls to $0.90", detail: "Both demo sources updated by the operator", tx: "75ad2583c39437a13481fbc2870465c6ab08eb858b8c65bda9d019593f7aca1b", kind: "operator" },
-  { step: "Arm", detail: "Both sources below the line. Nothing leaves the wallet", tx: "37e9023489849e11908f93e13c12a813f7130ce95c03eefc58a08c41c4fcf76a", kind: "keeper" },
-  { step: "Swap out 500 USDA", detail: "Window 1: at least 447.66 USDM paid to the owner, discount 0.52%", tx: "9799f29b4494fb8a885156bd320ef86b0e39fabb557b956ee1d9640f8322b354", kind: "keeper" },
-  { step: "Swap out 250 USDA", detail: "Window 2: half of what was left, discount 1.81%", tx: "2ccdd358ab8731cb0b3bd85b61798ef05e2326a35c193d66c69ec3d34b7dc35d", kind: "keeper" },
-  { step: "Swap out 125 USDA", detail: "Window 3: half again, discount at its 3% cap", tx: "15c8e06510b1191ce11ad329998cb1a083d681ab5e4cb3d423f35777649f4cdb", kind: "keeper" },
-  { step: "USDA back to $1", detail: "Both sources back above the line", tx: "495fa0412071df3653fd1e18552041eae717048b44bec77c07c1d5fbe663e6a8", kind: "operator" },
-  { step: "Disarm", detail: "Both sources above the line. Swaps stop", tx: "b706e5a2d85a3232cccdbd246d1fded3f03d9146a14a72e0913609b494377d6f", kind: "keeper" },
-  { step: "Owner withdraws 100 DJED", detail: "The owner's signature alone; the guard steps aside", tx: "10d2cf9df73b1e394bf6d77b8f6907171f6f52529f603e1f3d45794e033c9f10", kind: "owner" },
+  { step: "USDA falls to $0.90", detail: "Both demo sources updated by the operator", tx: "6cc07a87483d0256ae55bf73c5c549d14e6e38d0c6198506a01e083b6ef7e7e4", kind: "operator" },
+  { step: "Arm", detail: "Both sources below the line. Nothing leaves the wallet", tx: "a67a4cfd10554a7a29962f2a4a051d3c5095a93c8d5e63e66bd9662fc0e50962", kind: "keeper" },
+  { step: "A reading made after the arm", detail: "The readings that armed can never price a swap", tx: "7a6587f79022c858b3ef1e744150b9c2fb08df04368b4eb671ce5627e252561f", kind: "operator" },
+  { step: "Swap out 500 USDA", detail: "Window 1: at least 447.525 USDM to the owner, discount 0.55%. Keeper fee 0.447525 USDM", tx: "3b2cbc7a780ce31223bce9756bbcb6c6b8c445923122e760467eccdbb985a806", kind: "keeper" },
+  { step: "Swap out 250 USDA", detail: "Window 2: half of what was left, discount 1.8%. Keeper fee 0.22095 USDM", tx: "f6badd1f942a9f6bd18f27e4b4f3b6f2c508aa3ce8db6e530004d3b88569ad74", kind: "keeper" },
+  { step: "Swap out 125 USDA", detail: "Window 3: half again, discount 3%. Keeper fee 0.109125 USDM", tx: "f5c74083045ae7bdc993c18bfb4330d3067b5bb7b265655e38b8eb7bc9279ced", kind: "keeper" },
+  { step: "USDA back to $1", detail: "Both sources back above the line", tx: "bca41daf83c012bdbb17282ae2aeede1021ad7e79a58c6707877c2f255604606", kind: "operator" },
+  { step: "Disarm", detail: "Both sources above the line. Swaps stop", tx: "3a87565c04e47e5e0ff1da43d9d10b956c03c05eb50323fa0bb690405b6ee4c4", kind: "keeper" },
+  { step: "Owner withdraws 100 DJED", detail: "The owner's signature alone; the guard steps aside", tx: "77296a979cb2e0560564d67d9cf2290a14117cf18c355cd19dfb38adbe712ad7", kind: "owner" },
 ];

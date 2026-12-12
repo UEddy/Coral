@@ -78,8 +78,8 @@ export function App() {
                     <Gauge key={g.coin} g={g} />
                   ))}
                   <p className="sources-key">
-                    The operator moved both USDA sources to $0.90. A keeper armed the wallet, then swapped out 500, 250
-                    and 125 USDA in three windows, each paid to the owner in USDM. <a href="#run">See the transactions</a>.
+                    The operator moved both USDA sources to $0.90. A keeper armed the wallet and, on newer readings, swapped
+                    out 500, 250 and 125 USDA in three windows, each paid to the owner in USDM. <a href="#run">See the transactions</a>.
                   </p>
                 </>
               ) : (

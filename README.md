@@ -77,14 +77,32 @@ just -f off-chain/Justfile withdraw DJED 100        # owner withdrawal
 
 ## Preprod deployment
 
-The deployment record is [`off-chain/src/deployments/preprod.json`](off-chain/src/deployments/preprod.json).
+Deployed on 12 Dec 2026. The record is [`off-chain/src/deployments/preprod.json`](off-chain/src/deployments/preprod.json); `just -f off-chain/Justfile addresses` prints this table from it.
 
 | Script | Hash / policy ID | Address |
 |---|---|---|
-| `coral_guard` (withdraw-0 spender) | pending | pending |
-| Smart wallet (contracts-library) | pending | pending |
-| `coral_feed` (demo feed NFTs) | pending | |
-| `mock_stable` (demo USDA, DJED, USDM) | pending | |
+| `coral_guard`: withdraw-0 spender (script hash, reward address) | `cbfa86a9f761bf4fccf93a7970fe6d59f0e1ba7e637a0c2bc432afa8` | `stake_test17r9l4p4f7asm7n7vlya8ju87d4vlpcd60e3h5rptcse2l2qufd4sp` |
+| Smart wallet (contracts-library): script hash and wallet NFT policy | `395984ba09d17ceecbf10a6624cebd15f7e729f6b250e7ad5321eae6` | `addr_test1wqu4np96p8ghemkt7y9xvfxwh52l0eef76e9pead2vs74esv59d74` |
+| Members Settings (contracts-library): policy | `cb9fafd661cbccf968fb726b0d919de86f07e7c0ead9b2f5507f1cdc` | `addr_test1wr9elt7kv89ue7tgldexkrv3nh5x7pl8cr4dnvh42pl3ehqdmxws2` |
+| `mock_stable`: demo USDA, DJED, USDM (policy; its address holds the reference scripts) | `460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973` | `addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5` |
+| `coral_feed`: demo price feed NFTs (policy; the feeds sit at the operator's address) | `a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423` | `addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q` |
+
+### A depeg, run on preprod
+
+The demo wallet held 1,000 test USDA and 1,000 test DJED, with its depeg line at $0.97. We moved the demo USDA feeds to $0.90 and let the open keeper work.
+
+| Step | What the guard allowed | Transaction |
+|---|---|---|
+| Feeds move USDA to $0.90 | operator update of both sources | [`91cf539d76…`](https://preprod.cardanoscan.io/transaction/91cf539d76455e8482380df2a6e99a663bbe1ea677a3550ee6a0b015b43413fa) |
+| Arm | both sources below the line; nothing leaves | [`6033a1565d…`](https://preprod.cardanoscan.io/transaction/6033a1565d415b700239c5a3fb12964173c11e93f6eba74c25ec47422040e916) |
+| Swap out, window 1 | 500 USDA out, at least 447.705 USDM to the owner (discount 0.51%) | [`89874b5286…`](https://preprod.cardanoscan.io/transaction/89874b5286bfcf663b032c45ee1fefcfd6aa60950545e6694eb0cd32af8fdfdf) |
+| Swap out, window 2 | 250 USDA out, half of what was left (discount 1.40%) | [`8d0863f907…`](https://preprod.cardanoscan.io/transaction/8d0863f90728fc70d6aa9d84dab7578b597bae525a0882a7437ac7523cbe9330) |
+| Swap out, window 3 | 125 USDA out (discount 2.28%) | [`7907ddb15e…`](https://preprod.cardanoscan.io/transaction/7907ddb15eb015a97bbfd55415d88a86639807a73f13f3c92420451d20e327a3) |
+| Feeds return to $1 | operator update | [`5c51673942…`](https://preprod.cardanoscan.io/transaction/5c51673942ebf38a8d85bb130cd9ce1a129772bc1d5dc30c74b58fc5b4fb0795) |
+| Disarm | both sources above the line | [`e2510abfb4…`](https://preprod.cardanoscan.io/transaction/e2510abfb4c4103c3c6b3a54422bac293348b5b72f2504d2aebc96d3b249d6fa) |
+| Owner withdraws 100 DJED | owner signature; the guard steps aside | [`3ccf5bf71f…`](https://preprod.cardanoscan.io/transaction/3ccf5bf71fff6c0587b7e7de665d02d8dcd4c8bd2a349931ad1dc7baf541e4b6) |
+
+Setup: demo coins and feeds [`db5589cefa…`](https://preprod.cardanoscan.io/transaction/db5589cefa8432daecc9773ece33a781de6daa7e399f892342a464948f4e9df5), Settings and wallet reference script [`fcc657efe8…`](https://preprod.cardanoscan.io/transaction/fcc657efe89276edae212f86f7fa0aa0a25ba799db98d2a2edac526c11fbf00d), guard reference script [`0abd7eed8b…`](https://preprod.cardanoscan.io/transaction/0abd7eed8bddd4b70990bc6174925fb7158cb497d430cf89415af25a4b482010), wallet mint and guard registration [`1582025355…`](https://preprod.cardanoscan.io/transaction/15820253550c882d83dd9197321af3618542e948847d67096d096aa7d183a007).
 
 ## Repository layout
 

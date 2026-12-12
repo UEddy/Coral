@@ -30,7 +30,8 @@ const apiKey = (import.meta.env.VITE_PROVIDER_API_KEY ?? "").trim();
 export const providerConfig: ProviderConfig =
   kind === "blockfrost" && apiKey
     ? { kind: "blockfrost", network: "preprod", apiKey }
-    : { kind: "koios", network: "preprod", apiKey: apiKey || undefined };
+    : // Same-origin: the dev server forwards /koios to preprod.koios.rest (see vite.config.ts).
+      { kind: "koios", network: "preprod", apiKey: apiKey || undefined, baseUrl: `${location.origin}/koios` };
 
 export const providerName = providerConfig.kind === "blockfrost" ? "Blockfrost" : "Koios";
 

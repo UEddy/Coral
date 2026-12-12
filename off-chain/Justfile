@@ -29,6 +29,10 @@ dev: _install
 status: _install
     npx tsx src/cli.ts status
 
+# Deployed script hashes, policy IDs and addresses, as a Markdown table.
+addresses network="preprod": _install
+    @npx tsx src/cli.ts addresses {{network}}
+
 # Operator: mint the test coins and create the seven demo price feeds.
 demo-deploy: _install
     npx tsx src/cli.ts demo-deploy

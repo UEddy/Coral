@@ -3,6 +3,7 @@
 // deployments/<network>.json.
 //
 //   status                         wallet, deployment, prices and guard state
+//   addresses [network]            deployed script hashes, policy IDs and addresses (Markdown)
 //   demo-deploy                    mint the test coins and create the demo feeds (operator)
 //   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds (operator)
 //   fund <address> <usda> <djed> <usdm> send demo coins (operator)
@@ -11,7 +12,7 @@
 //   withdraw <USDA|DJED|USDM> <amount>  owner withdrawal
 
 import type { BuiltTx } from "@meshsdk/core";
-import { deserializeAddress } from "@meshsdk/core";
+import { deserializeAddress, serializeRewardAddress } from "@meshsdk/core";
 
 import { hasBundledBlueprint } from "./blueprint.js";
 import { chainTime, waitForTx } from "./chain.js";
@@ -26,6 +27,7 @@ import {
   fetchDemoFeeds,
   fetchWallet,
   findReferenceScripts,
+  demoScripts,
   guardedWalletScripts,
   type Market,
   mintGuardedWallet,
@@ -64,7 +66,46 @@ function amount(s: string | undefined): bigint {
 
 const fmt = (q: bigint) => (Number(q) / Number(DEMO_SCALE)).toLocaleString("en-US", { maximumFractionDigits: 6 });
 
+/** Providers and Mesh sometimes reject with plain objects; show something useful. */
+function describeError(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (typeof e === "string") return e;
+  try {
+    return JSON.stringify(e, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+  } catch {
+    return String(e);
+  }
+}
+
+/** The deployed scripts as a Markdown table, read from deployments/<network>.json alone. */
+function printAddresses(network: string) {
+  const dep = loadDeployment(network as Parameters<typeof loadDeployment>[0]);
+  if (!dep.demo) {
+    console.log(`Nothing deployed on ${network} yet (no deployments/${network}.json).`);
+    return;
+  }
+  const d = demoScripts(dep.demo);
+  const rows: [string, string, string][] = [
+    ["`mock_stable`: demo USDA, DJED, USDM (policy)", d.coinPolicy, dep.demo.feedAddress ? vaultAddressFor(dep.demo.operatorKeyHash, dep.demo.networkId) : ""],
+    ["`coral_feed`: demo price feed NFTs (policy)", d.feedPolicy, dep.demo.feedAddress],
+  ];
+  if (dep.wallet) {
+    const s = guardedWalletScripts(dep.wallet);
+    rows.unshift(
+      ["`coral_guard`: withdraw-0 spender (script hash, reward address)", s.guardHash, serializeRewardAddress(s.guardHash, true, dep.wallet.networkId)],
+      ["Smart wallet (contracts-library): script hash and wallet NFT policy", s.walletHash, s.walletAddress],
+      ["Members Settings (contracts-library): policy", s.settingsPolicy, s.settingsAddress],
+    );
+  }
+  console.log("| Script | Hash / policy ID | Address |\n|---|---|---|");
+  for (const [name, hash, address] of rows) console.log(`| ${name} | \`${hash}\` | ${address ? `\`${address}\`` : ""} |`);
+  if (dep.wallet?.refs) {
+    console.log("\nReference scripts:", JSON.stringify(dep.wallet.refs));
+  }
+}
+
 async function main() {
+  if (command === "addresses") return printAddresses(args[0] ?? "preprod");
   console.log(`Coral · blueprint ${hasBundledBlueprint() ? "bundled" : "MISSING (run `just build`)"}`);
   const loaded = loadEnv();
   if (!loaded.ok) {
@@ -234,6 +275,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(`✗ ${(e as Error).message}`);
+  console.error(`✗ ${describeError(e)}`);
   process.exitCode = 1;
 });

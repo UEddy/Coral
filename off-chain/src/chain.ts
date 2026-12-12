@@ -19,7 +19,13 @@ export type Network = keyof typeof NETWORK_IDS;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "koios"; network: Network; apiKey?: string }
+  | {
+      kind: "koios";
+      network: Network;
+      apiKey?: string;
+      /** Reach Koios through this base URL instead (e.g. a same-origin proxy in a browser app). */
+      baseUrl?: string;
+    }
   | { kind: "blockfrost"; network: Network; apiKey: string };
 
 export type ChainProvider = YaciProvider | KoiosProvider | BlockfrostProvider;
@@ -29,9 +35,19 @@ export function createProvider(c: ProviderConfig): ChainProvider {
     case "yaci":
       return c.adminUrl ? new YaciProvider(c.url, c.adminUrl) : new YaciProvider(c.url);
     case "koios":
+      // The network-name form. (The URL form always sends `Bearer <key>`, so
+      // without a key Koios sees "Bearer undefined" and answers 403, which
+      // Mesh reports as an empty wallet.)
+      // With a custom base URL Mesh always sends `Bearer <key>` (its typings
+      // only show the one-argument form); the proxy in front of it drops the
+      // header when no key was given.
+      if (c.baseUrl) {
+        const AtUrl = KoiosProvider as unknown as new (baseUrl: string, token?: string) => KoiosProvider;
+        return new AtUrl(c.baseUrl, c.apiKey ?? "");
+      }
       return c.apiKey
         ? new KoiosProvider(c.network === "mainnet" ? "api" : c.network, c.apiKey)
-        : new KoiosProvider(`https://${c.network === "mainnet" ? "api" : c.network}.koios.rest/api/v1`);
+        : new KoiosProvider(c.network === "mainnet" ? "api" : c.network);
     case "blockfrost":
       return new BlockfrostProvider(c.apiKey);
   }

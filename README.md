@@ -14,7 +14,11 @@ Built for the Cardano DevX Hackathon 2026. This is unaudited hackathon code runn
 
 ## Team
 
-- UEddy ([github.com/UEddy](https://github.com/UEddy))
+Team name: **Eddy**
+
+| Member | GitHub |
+|---|---|
+| UEddy | [github.com/UEddy](https://github.com/UEddy) |
 
 ## Why we built it
 

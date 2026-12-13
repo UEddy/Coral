@@ -119,7 +119,8 @@ export const openKeeperSigner = () => keySigner(OPEN_KEEPER.signingKey);
 /**
  * The demo environment on a test network: three operator-minted stablecoins
  * (6 decimals) and seven price feeds that mimic the real Charli3 and Orcfax
- * datum layouts, published by the operator. On mainnet the same guard reads
+ * datum layouts, published by the key that holds each feed (the operator, or a
+ * second key after `splitDemoFeeds`). On mainnet the same guard reads
  * the real feeds.
  */
 export type DemoDeployment = {
@@ -508,8 +509,8 @@ export async function setupGuardedWallet(
   if (p.config.feeBps < 0 || p.config.feeBps > p.config.discountMinBps) {
     throw new Error("the protocol fee must be between 0 and the minimum discount");
   }
-    if (p.config.floorBps < 0 || p.config.floorBps >= 10_000) {
-    throw new Error("the price floor must be between 0 and just under the line (0 to 9999 bps)");
+  if (p.config.floorBps < MIN_FLOOR_BPS || p.config.floorBps >= 10_000) {
+    throw new Error("the price floor must be from 10% of the line to just under it (1000 to 9999 bps)");
   }
   if (p.config.feeTo.kind === p.config.harbor.kind && p.config.feeTo.hash === p.config.harbor.hash) {
     throw new Error("the fee recipient must differ from the harbor");
@@ -777,9 +778,14 @@ export function assetQuorum(config: GuardConfig, asset: PricedAsset, obs: Observ
   return quorumOf(asset, assetReadings(asset, obs), upper, config.maxFeedAge, config.toleranceBps);
 }
 
-/** How old the impaired coin's readings may be when it is swapped: never more than one window. */
+/** How old a reading may be when a coin is armed or swapped: never more than one window. */
 export function evacuationFeedAge(config: GuardConfig): number {
   return Math.min(config.maxFeedAge, config.fillWindow);
+}
+
+/** The quorum an arm is decided on, as the guard sees it: readings no older than one window. */
+export function armQuorum(config: GuardConfig, asset: PricedAsset, obs: Observation, upper: number): Quorum {
+  return quorumOf(asset, assetReadings(asset, obs), upper, evacuationFeedAge(config), config.toleranceBps);
 }
 
 /**
@@ -932,16 +938,27 @@ async function keeperContext(k: KeeperInput) {
 
 /** Start the clock on a watched coin both sources show at or below its line. */
 export async function arm(k: KeeperInput, watchIx: number): Promise<BuiltTx> {
-  const { w, settingsUtxo, obs, win, signer } = await keeperContext(k);
-  if (!mayArm(k.spec.config, w.state[watchIx], win.validFrom)) throw new Error("this coin is already armed");
+  const { w, settingsUtxo, obs, win: wide, signer } = await keeperContext(k);
+  if (!mayArm(k.spec.config, w.state[watchIx], wide.validFrom)) throw new Error("this coin is already armed");
+  // The guard arms only on readings no older than one window.
+  const win = swapWindow(k.spec.config, k.spec.config.watched[watchIx], obs, wide);
+  if (!win) throw new Error("the readings are older than one window; wait for the oracles to publish again");
   const next = replaceAt(w.state, watchIx, { ...w.state[watchIx], armedAt: BigInt(win.validUntil) });
   const p = spendParams(k.spec, w, settingsUtxo, obs, win, next, w.utxo.output.amount, signer);
   return builder(k.ctx).build(armParts(p, watchIx), { payer: k.keeper });
 }
 
 /** Stop the clock once both sources show the coin above its line again. */
-export async function disarm(k: KeeperInput, watchIx: number): Promise<BuiltTx> {
+export async function disarm(
+  k: KeeperInput,
+  watchIx: number,
+  /** Skip the off-chain reading check, so the guard itself decides (testing). */
+  opts: { unchecked?: boolean } = {},
+): Promise<BuiltTx> {
   const { w, settingsUtxo, obs, win, signer } = await keeperContext(k);
+  // The guard disarms only on readings made after the arm.
+  if (!opts.unchecked && !readingsAfterArm(k.spec.config.watched[watchIx], obs, w.state[watchIx]))
+    throw new Error("no reading made after the arm yet; wait for the oracles to publish again");
   const next = replaceAt(w.state, watchIx, { ...w.state[watchIx], armedAt: 0n });
   const p = spendParams(k.spec, w, settingsUtxo, obs, win, next, w.utxo.output.amount, signer);
   return builder(k.ctx).build(disarmParts(p, watchIx), { payer: k.keeper });
@@ -986,6 +1003,9 @@ export function protocolFee(config: Partial<Pick<GuardConfig, "feeBps">>, owed: 
 export function havenPrice(low: Rational): Rational {
   return lte(low, { num: 1n, den: 1n }) ? low : { num: 1n, den: 1n };
 }
+
+/** The lowest floor an owner may set, in bps of the line (the guard's `min_floor_bps`). */
+export const MIN_FLOOR_BPS = 1_000;
 
 /** The lowest price at which the guard sells a watched coin: `floorBps` of its line. */
 export function priceFloor(config: Partial<Pick<GuardConfig, "floorBps">>, w: PricedAsset): Rational {

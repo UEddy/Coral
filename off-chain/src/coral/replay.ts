@@ -68,6 +68,8 @@ export const REPLAY_PROFILE: ReplayProfile = {
   discountMinBps: 50,
   discountMaxBps: 300,
   auctionLen: 6 * 3_600_000,
+  // The lowest floor the guard accepts: 10% of the line.
+  floorBps: 1_000,
 };
 
 /** A thin pool like USDA's ~$1.9M pool in November 2025, with a 0.3% fee. */
@@ -106,6 +108,8 @@ export type ReplayResult = {
     /** Average price the stop-loss received, after slippage and fees. */
     fillPrice: number | null;
   };
+  /** A timed sale: a third of the starting balance at each of the three hourly closes from the stop-loss's trigger. */
+  timed: StrategyResult;
   coral: StrategyResult & {
     evacuated: number;
     received: number;
@@ -142,6 +146,20 @@ export function replay(series: Series, holding = 100_000, profile: ReplayProfile
   const slProceeds =
     sell < 0 ? 0 : profile.pool ? sellIntoPool(profile.pool, soldAt as number, holding) : holding * (soldAt as number);
   const slValues = pts.map((p, i) => (sell >= 0 && i >= sell ? slProceeds : holding * p.close));
+
+  // Timed sale: the same trigger, then a third of the start per hourly close,
+  // with no arm delay, no second source and no stop on a recovery.
+  const slices = 3;
+  let tLeft = holding;
+  let tCash = 0;
+  const timedValues = pts.map((p, i) => {
+    if (sell >= 0 && i >= sell && i < sell + slices && tLeft > 0) {
+      const q = Math.min(tLeft, holding / slices);
+      tCash += profile.pool ? sellIntoPool(profile.pool, p.close, q) : q * p.close;
+      tLeft -= q;
+    }
+    return tCash + tLeft * p.close;
+  });
 
   // Coral
   let balance = BigInt(holding) * SCALE;
@@ -207,6 +225,7 @@ export function replay(series: Series, holding = 100_000, profile: ReplayProfile
       soldAt,
       fillPrice: sell >= 0 ? slProceeds / holding : null,
     },
+    timed: { final: timedValues[timedValues.length - 1], trough: Math.min(...timedValues) },
     coral: {
       final: coralValues[coralValues.length - 1],
       trough: Math.min(...coralValues),

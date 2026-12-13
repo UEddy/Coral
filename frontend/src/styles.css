@@ -498,6 +498,12 @@ section.block > .lede {
   font-size: var(--s-1);
 }
 
+.run .txs {
+  display: grid;
+  justify-items: end;
+  gap: 0.15rem;
+}
+
 .run .tx {
   font-size: var(--s-1);
   font-variant-numeric: tabular-nums;

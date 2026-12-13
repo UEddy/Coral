@@ -5,7 +5,7 @@
 //   status                         wallet, deployment, prices and guard state
 //   addresses [network]            deployed script hashes, policy IDs and addresses (Markdown)
 //   demo-deploy                    mint the test coins and create the demo feeds (operator)
-//   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds (operator)
+//   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds this key holds (each feed key)
 //   feeds-split <address> <usda> <djed> <usdm>  move the Orcfax-style feeds to a second key (operator)
 //   fund <address> <usda> <djed> <usdm> send demo coins (operator)
 //   wallet-create <usda> <djed>    create a guarded wallet and deposit (owner)
@@ -73,7 +73,11 @@ const fmt = (q: bigint) => (Number(q) / Number(DEMO_SCALE)).toLocaleString("en-U
 
 /** Providers and Mesh sometimes reject with plain objects; show something useful. */
 function describeError(e: unknown): string {
-  if (e instanceof Error) return e.message;
+  if (e instanceof Error) {
+    // The ledger's own reason, when the provider passed it on.
+    const cause = (e as { cause?: unknown }).cause;
+    return cause === undefined ? e.message : `${e.message} (${describeError(cause)})`;
+  }
   if (typeof e === "string") return e;
   try {
     return JSON.stringify(e, (_k, v) => (typeof v === "bigint" ? v.toString() : v));

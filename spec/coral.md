@@ -3,8 +3,8 @@
 Coral is automatic depeg protection for stablecoins held in a
 [contracts-library](https://github.com/input-output-hk/contracts-library-aiken) smart
 wallet. You register it as a spender of your wallet and name the coins it
-watches, each with a depeg line, plus one or more haven coins. If two
-price sources that share no feed both put a watched coin at or below its line, anyone
+watches, each with a depeg line, plus one or more haven coins. If a watched
+coin's two price sources, which share no feed with each other, both put it at or below its line, anyone
 can start a clock. Once the clock runs out, anyone can swap the impaired coin
 out of the wallet in limited amounts. In the same transaction they must pay
 your harbor address in a healthy haven coin. The guard sets the price: the
@@ -107,7 +107,7 @@ Coral needs exactly these things from the wallet:
 | `fill_bps`, `fill_window` | share of the window-start balance that may leave per window | 50% per 10 min |
 | `discount_min_bps`, `discount_max_bps`, `auction_len` | Dutch auction: discount goes linearly from min to max over `auction_len` | 0.5% → 3% over 30 min |
 | `fee_bps`, `fee_to` | protocol fee: the keeper pays `fee_bps` of the haven coin owed to `fee_to` (a key, never a script), on top of the harbor payout, rounded up; at most `discount_min_bps`, 0 for none | 10 (0.1%) to the operator |
-| `floor_bps` | owner's price floor, in bps of each watched coin's line: a swap needs both sources at or above `threshold × floor_bps / 10000`; below it Coral stops selling and the owner decides. Less than 10000; 0 turns it off | 5000 (half the line: $0.485) |
+| `floor_bps` | owner's price floor, in bps of each watched coin's line: a swap needs both sources at or above `threshold × floor_bps / 10000`; below it Coral stops selling and the owner decides. From 1000 (10% of the line, `min_floor_bps`) to 9999: the floor cannot be turned off | 5000 (half the line: $0.485) |
 
 The script is also parameterised by the wallet's script credential and wallet
 token name, so a guard serves one wallet only.
@@ -132,11 +132,18 @@ ADA/USD feed (Orcfax publishes CER pairs against ADA).
 A reading is **fresh** at the transaction's upper validity bound `u` when
 `created ≤ u ≤ created + max_feed_age` and, for Charli3, `u ≤ expiry`.
 
-For an evacuation, the watched coin's readings must meet a stricter test:
-each was created after the arm (`created > armed_at`) and is no older than
-`min(max_feed_age, fill_window)` at `u`. The haven's readings must be no
-older than `min(max_feed_age, fill_window)` either, because the owner is paid
-in the haven at that price; they may predate the arm.
+Each action holds some readings to a stricter test:
+
+- **Arm:** the watched coin's readings are no older than
+  `min(max_feed_age, fill_window)` at `u`, so an old reading from earlier in a
+  dip cannot start the clock after the coin has recovered.
+- **Disarm:** the watched coin's readings were created after the arm
+  (`created > armed_at`), so a healthy reading from before the dip cannot
+  stop the clock while the coin is still below its line.
+- **Evacuate:** the watched coin's readings were created after the arm and
+  are no older than `min(max_feed_age, fill_window)` at `u`. The haven's
+  readings are no older than `min(max_feed_age, fill_window)` either, because
+  the owner is paid in the haven at that price; they may predate the arm.
 
 ### Quorum
 
@@ -179,7 +186,7 @@ exactly as stated below.
 
 - The entry is idle (`armed_at == 0`), or its arm has expired:
   `lower > armed_at + arm_delay + 2 × auction_len`.
-- The coin is impaired.
+- The coin is impaired, on readings no older than one `fill_window`.
 - Zero outflow: the continuation holds exactly the input's value.
 - Next `armed_at = upper`. This is the latest time the transaction could be
   valid, so a keeper cannot backdate the clock. The rate-limit fields are kept.
@@ -192,7 +199,7 @@ expiry is re-armed, which restarts the delay and the auction.
 ### `Disarm { watch_ix }`
 
 - The entry is armed.
-- The coin has recovered.
+- The coin has recovered, on readings made after the arm.
 - Zero outflow.
 - Next `armed_at = 0`.
 
@@ -275,7 +282,8 @@ only has a `mint` handler, so nothing there can ever be spent.
    is valued at no more than $1, so in haven coins the owner receives at least
    `q × floor × (1 − discount_max)` (scaled), whatever the sources say.
 4. Nothing happens on one source's word: arming and evacuating need both
-   sources fresh, in agreement and impaired. An evacuation also needs the
+   sources fresh, in agreement and impaired, and disarming needs both
+   recovered on readings made after the arm. An evacuation also needs the
    haven healthy on both of its sources at most one `fill_window` old, and readings of the watched coin
    made after the arm and no older than one `fill_window`: one publish cannot
    both arm and sell, nor sell for more than one window.
@@ -290,15 +298,15 @@ only has a `mint` handler, so nothing there can ever be spent.
    itself, and the protocol fee is paid by the keeper, never by the owner.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
-(115 tests, 6 of them property-based; with the pricing and feed-policy
-tests, 125 on-chain tests in all), plus ten refusals in the devnet
+(121 tests, 6 of them property-based; with the pricing and feed-policy
+tests, 131 on-chain tests in all), plus eleven refusals in the devnet
 end-to-end test.
 
 ## Threat model
 
 | Threat | Mitigation | Residual |
 |---|---|---|
-| A forged or compromised feed | two sources that share no feed must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo), one window's share at a time; the demo's two sources answer to two keys, both held by one person |
+| A forged or compromised feed | a coin's two sources, which share no feed with each other, must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo, never under 10% of the line), one window's share at a time; the demo's two sources answer to two keys, both held by one person |
 | Both sources report a collapse that is false, or real but past saving | below `floor_bps` of the line on either source, no swap: the owner decides | between the floor and the line, Coral sells as configured |
 | Two haven sources report the haven far above $1, shrinking the payout while the watched coin stays above the floor | the haven is priced at `min(hlo, 1)`: a reading above the peg buys the keeper nothing | colluding haven sources can still call an unhealthy haven healthy |
 | A keeper splits a swap into dust so the protocol fee rounds to 0 | the fee rounds up, so a swap with `fee_bps > 0` pays at least one unit | none found |
@@ -317,6 +325,8 @@ end-to-end test.
 | A keeper picks validity ranges so two windows fit in one `fill_window` | a new window opens at `upper` and is tested against `lower` | none found |
 | A keeper picks a long validity range to push the next window later | `upper − lower ≤ max_validity` (2 minutes in the demo) | a delay of up to `max_validity` per window; keep it short |
 | A stale arm, left after a recovery, is used for a later dip at the largest discount | arms expire after `arm_delay + 2 × auction_len`; a fresh arm restarts the delay | an arm can be reused within its lifetime if the coin dips again |
+| A griefer stops the clock during a slide with an old reading from before the dip (a feed that keeps several readings, as Orcfax publishes facts), restarting the arm delay and the auction | `Disarm` needs readings made after the arm; `Arm` needs readings no older than one `fill_window` | none found |
+| The owner sets no floor, so two colluding sources at a price near zero sell the balance for almost nothing | `config_valid` requires `floor_bps ≥ 1000` (10% of the line) | between the floor and the line, two colluding sources can still sell at their price |
 | The admin removes Coral from a live wallet, leaving the open key as a member | `publish` refuses `UnregisterCredential` unless the wallet NFT burns, even with a re-registration in the same transaction | the owner can still change the Settings members (see below) |
 | A watcher registers the guard's stake credential first (a legacy certificate runs no script), so the mint's registration fails | the guard script appears on chain first in the mint itself; before that its hash depends on parameters that are not public | the deposit allow-list's hash can be guessed from the wallet and the watched coins; a front-run costs the attacker a 2 ADA deposit and the owner a new setup |
 | The deployed scripts drift from the code (built from a stale blueprint) | `deployments/preprod.json` records the deployed hashes; a test fails when a fresh build differs, and the CLI refuses to act | none found |

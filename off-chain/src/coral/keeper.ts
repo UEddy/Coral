@@ -21,6 +21,7 @@ import {
   windowBeforeExpiry,
   observe,
   quoteEvacuation,
+  armQuorum,
   readingsAfterArm,
   swapQuorum,
   swapWindow,
@@ -60,10 +61,14 @@ export async function decide(p: {
     const q = assetQuorum(cfg, asset, obs, win.validUntil);
     if (!q.fresh || !q.agree) continue;
     const s = w.state[ix];
-    if (s.armedAt !== 0n && q.recovered) return { kind: "disarm", watchIx: ix };
+    // Disarm on readings made after the arm only, as the guard requires.
+    if (s.armedAt !== 0n && q.recovered && readingsAfterArm(asset, obs, s)) return { kind: "disarm", watchIx: ix };
     if (mayArm(cfg, s, win.validFrom)) {
       // Idle, or an old arm has expired: (re)arm, which restarts the delay.
-      if (q.impaired && w.balance(asset.asset) > 0n) return { kind: "arm", watchIx: ix };
+      // The guard arms on readings no older than one window.
+      const armWin = swapWindow(cfg, asset, obs, win);
+      const aq = armWin && armQuorum(cfg, asset, obs, armWin.validUntil);
+      if (aq && aq.fresh && aq.agree && aq.impaired && w.balance(asset.asset) > 0n) return { kind: "arm", watchIx: ix };
       continue;
     }
     if (!q.impaired) continue;

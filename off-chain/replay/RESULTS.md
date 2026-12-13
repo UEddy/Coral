@@ -18,18 +18,20 @@ Coral's end value by depeg line (hold shown for reference):
 | DJED depeg, November 2026 | $108,357 | $108,357 | $108,357 | $108,357 | $108,357 |
 | USDA (Anzens) dip, December 2026 (to 12 Dec) | $100,157 | $100,157 | $100,157 | $100,157 | $100,157 |
 
-With slippage: both strategies sell into one constant-product pool holding $1.9M at $1 (the size of
+With slippage: all three strategies sell into one constant-product pool holding $1.9M at $1 (the size of
 the USDA pool in the November 2025 swap), fee 0.3%, line $0.97. The stop-loss sells the whole balance in one swap.
-Coral's keeper takes only what it can resell into the pool within its discount. End value as a share
-of the starting holding, stop-loss / Coral:
+The timed sale uses the same trigger, then sells a third of the starting balance at each of three hourly
+closes, with no arm delay, no second source and no stop on a recovery. Coral's keeper takes only what it
+can resell into the pool within its discount. End value as a share of the starting holding,
+stop-loss / timed sale / Coral (Coral in bold where it beats both):
 
 | Incident | $10,000 held | $100,000 held | $1,000,000 held | $6,000,000 held |
 |---|---|---|---|---|
-| UST (TerraUSD) collapse, May 2022 | 92.2% / 86.0% | 84.5% / 82.1% | 46.2% / 71.7% **Coral** | 13.1% / 28.9% **Coral** |
-| USDC depeg after the SVB failure, March 2023 | 92.1% / 88.4% | 84.4% / 89.3% **Coral** | 46.1% / 95.4% **Coral** | 13.1% / 99.2% **Coral** |
-| USDA (Anzens) depeg, January 2026 | 94.3% / 94.5% **Coral** | 86.4% / 94.2% **Coral** | 47.0% / 95.4% **Coral** | 13.3% / 99.2% **Coral** |
-| DJED depeg, November 2026 | 95.6% / 108.4% **Coral** | 87.5% / 108.4% **Coral** | 47.4% / 108.4% **Coral** | 13.4% / 108.4% **Coral** |
-| USDA (Anzens) dip, December 2026 (to 12 Dec) | 95.4% / 100.2% **Coral** | 87.4% / 100.2% **Coral** | 47.4% / 100.2% **Coral** | 13.4% / 100.2% **Coral** |
+| UST (TerraUSD) collapse, May 2022 | 92.2% / 93.0% / 86.0% | 84.5% / 90.3% / 82.1% | 46.2% / 69.7% / **71.7%** | 13.1% / 30.7% / 29.2% |
+| USDC depeg after the SVB failure, March 2023 | 92.1% / 88.7% / 88.4% | 84.4% / 86.1% / **89.3%** | 46.1% / 66.8% / **95.4%** | 13.1% / 29.8% / **99.2%** |
+| USDA (Anzens) depeg, January 2026 | 94.3% / 96.0% / 94.5% | 86.4% / 93.1% / **94.2%** | 47.0% / 71.6% / **95.4%** | 13.3% / 31.4% / **99.2%** |
+| DJED depeg, November 2026 | 95.6% / 96.4% / **108.4%** | 87.5% / 93.5% / **108.4%** | 47.4% / 71.9% / **108.4%** | 13.4% / 31.5% / **108.4%** |
+| USDA (Anzens) dip, December 2026 (to 12 Dec) | 95.4% / 96.6% / **100.2%** | 87.4% / 93.7% / **100.2%** | 47.4% / 72.0% / **100.2%** | 13.4% / 31.5% / **100.2%** |
 
 The pool's price is assumed to return to the series price between points (arbitrage), which
 favours Coral's slices; a real keeper can also sell elsewhere, which favours Coral too.

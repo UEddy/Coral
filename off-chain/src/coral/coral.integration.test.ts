@@ -142,8 +142,8 @@ async function refused(p: Promise<unknown>, why: string) {
     const USDM = demoCoin(d, "USDM");
     const unit = (a: { policy: string; name: string }) => a.policy + a.name;
 
-    const publish = async (market: Market) =>
-      submit(await updateDemoFeeds(ctx, operator.wallet, d, { market, now: await chainTime(provider) }));
+    const publish = async (market: Market, at?: number) =>
+      submit(await updateDemoFeeds(ctx, operator.wallet, d, { market, now: at ?? (await chainTime(provider)) }));
 
     await submit(
       await sendCoins(ctx, operator.wallet, owner.address, [
@@ -233,6 +233,14 @@ async function refused(p: Promise<unknown>, why: string) {
     const armedAt = Number(w.state[0].armedAt);
     expect(armedAt).toBeGreaterThan(0);
     expect(w.state[1].armedAt).toBe(0n);
+
+    // A healthy reading made before the arm cannot stop the clock: a griefer
+    // holding an old reading above the line could otherwise reset the delay.
+    await publish(CALM_MARKET, armedAt - 1_000);
+    await expect(disarm(await keeperIn(), 0)).rejects.toThrow(/after the arm/);
+    await refused(disarm(await keeperIn(), 0, { unchecked: true }), "disarm on readings made before the arm");
+    // Back to the depeg readings, made before the arm as at arming.
+    await publish({ ...CALM_MARKET, USDA: r(90, 100) }, armedAt - 1_000);
 
     // Before the arm delay has passed, evacuating is refused.
     const unchecked = { harborAddress: owner.address, unchecked: true };

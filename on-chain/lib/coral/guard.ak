@@ -60,8 +60,8 @@ fn distinct(xs: List<AssetId>) -> Bool {
   }
 }
 
-/// How old the impaired coin's readings may be at a swap's upper bound: the
-/// feed age, but never more than one fill window.
+/// How old a reading may be at the upper bound of an arm or a swap: the feed
+/// age, but never more than one fill window.
 pub fn evacuation_feed_age(c: GuardConfig) -> Int {
   if c.fill_window < c.max_feed_age {
     c.fill_window
@@ -83,6 +83,11 @@ pub fn protocol_fee(c: GuardConfig, owed: Int) -> Int {
 pub fn haven_price(hlo: Rational) -> Rational {
   pricing.min(hlo, Rational(1, 1))
 }
+
+/// The lowest floor an owner may set, in bps of the line: 10%. The floor
+/// cannot be turned off, so two sources that agree on a price near zero
+/// cannot sell a balance for almost nothing.
+pub const min_floor_bps = 1000
 
 /// The lowest price at which Coral sells a watched coin: `floor_bps` of its
 /// line.
@@ -160,7 +165,7 @@ pub fn config_valid(c: GuardConfig) -> Bool {
     // datum; a Plutus script expecting its own datum type could never spend it.
     is_key(c.harbor),
     is_key(c.fee_to),
-    c.floor_bps >= 0,
+    c.floor_bps >= min_floor_bps,
     c.floor_bps < pricing.bps_denominator,
   }
 }
@@ -334,11 +339,13 @@ pub fn validate(
       let (lower, upper) = bounded_window(self, config.max_validity)
       expect Some(w) = list.at(config.watched, watch_ix)
       expect Some(s) = list.at(current, watch_ix)
+      // Readings no older than one window: an old reading from earlier in a
+      // dip cannot start the clock after the coin has recovered.
       let (_lo, hi) = oracle.quorum(
         self,
         w,
         upper,
-        config.max_feed_age,
+        evacuation_feed_age(config),
         config.tolerance_bps,
       )
       let input = wallet_input(self, wallet, wallet_token_name)
@@ -366,12 +373,15 @@ pub fn validate(
       let (_lower, upper) = bounded_window(self, config.max_validity)
       expect Some(w) = list.at(config.watched, watch_ix)
       expect Some(s) = list.at(current, watch_ix)
-      let (lo, _hi) = oracle.quorum(
+      // Readings made after the arm: an old reading from before the dip
+      // cannot stop the clock while the coin is still below its line.
+      let (lo, _hi) = oracle.quorum_since(
         self,
         w,
         upper,
         config.max_feed_age,
         config.tolerance_bps,
+        s.armed_at,
       )
       let input = wallet_input(self, wallet, wallet_token_name)
       let output = wallet_output(self, wallet, wallet_token_name)

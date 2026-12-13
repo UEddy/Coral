@@ -206,7 +206,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
         )}
         <p className="note">
           Anyone can be the keeper. The keeper key is public on purpose: the contract, not the key, decides what a keeper
-          may do. A swap needs the coin you pay out in, so most visitors can arm and disarm.
+          may do. Arming and disarming need only ADA for the fee, when the prices call for them; a swap also needs the coin you pay out in.
         </p>
         {!conn ? (
           installed.length ? (

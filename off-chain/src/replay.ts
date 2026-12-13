@@ -41,10 +41,12 @@ lines.push(
     return `| ${s.title} | ${money(hold)} | ${cells.join(" | ")} |`;
   }),
   "",
-  `With slippage: both strategies sell into one constant-product pool holding $${(SLIPPAGE_POOL.tvlUsd / 1e6).toFixed(1)}M at $1 (the size of`,
+  `With slippage: all three strategies sell into one constant-product pool holding $${(SLIPPAGE_POOL.tvlUsd / 1e6).toFixed(1)}M at $1 (the size of`,
   `the USDA pool in the November 2025 swap), fee ${SLIPPAGE_POOL.feeBps / 100}%, line $${REPLAY_PROFILE.threshold}. The stop-loss sells the whole balance in one swap.`,
-  "Coral's keeper takes only what it can resell into the pool within its discount. End value as a share",
-  "of the starting holding, stop-loss / Coral:",
+  "The timed sale uses the same trigger, then sells a third of the starting balance at each of three hourly",
+  "closes, with no arm delay, no second source and no stop on a recovery. Coral's keeper takes only what it",
+  "can resell into the pool within its discount. End value as a share of the starting holding,",
+  "stop-loss / timed sale / Coral (Coral in bold where it beats both):",
   "",
   `| Incident | ${SLIPPAGE_HOLDINGS.map((h) => `${money(h)} held`).join(" | ")} |`,
   `|---|${SLIPPAGE_HOLDINGS.map(() => "---").join("|")}|`,
@@ -52,8 +54,8 @@ lines.push(
     const cells = SLIPPAGE_HOLDINGS.map((h) => {
       const r = replay(s, h, { ...REPLAY_PROFILE, pool: SLIPPAGE_POOL });
       const pct = (v: number) => `${((100 * v) / h).toFixed(1)}%`;
-      const mark = r.coral.final > r.stopLoss.final + 0.5 ? " **Coral**" : "";
-      return `${pct(r.stopLoss.final)} / ${pct(r.coral.final)}${mark}`;
+      const best = r.coral.final > Math.max(r.stopLoss.final, r.timed.final) + 0.5;
+      return `${pct(r.stopLoss.final)} / ${pct(r.timed.final)} / ${best ? `**${pct(r.coral.final)}**` : pct(r.coral.final)}`;
     });
     return `| ${s.title} | ${cells.join(" | ")} |`;
   }),

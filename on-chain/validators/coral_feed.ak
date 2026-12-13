@@ -1,9 +1,10 @@
 //// One-shot NFTs that authenticate price-feed UTxOs on devnet and preprod,
 //// where Coral's coins have no production feed. One transaction, spending
 //// `seed`, mints all the feed tokens at once (one unit per name); each token
-//// then sits in its own UTxO at the operator's address with a Charli3- or
-//// Orcfax-layout datum, and the operator publishes a new observation by
-//// spending and re-creating that UTxO. Production feeds (Charli3, Orcfax)
+//// then sits in its own UTxO at a feed key's address with a Charli3- or
+//// Orcfax-layout datum (on preprod the operator holds the Charli3-style
+//// feeds and a second key the Orcfax-style ones), and that key publishes a
+//// new observation by spending and re-creating the UTxO. Production feeds (Charli3, Orcfax)
 //// are read the same way, through their own tokens.
 
 use aiken/collection/dict

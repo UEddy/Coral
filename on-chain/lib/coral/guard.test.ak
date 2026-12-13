@@ -126,7 +126,7 @@ const config =
     auction_len: hour,
     fee_bps: 0,
     fee_to: VerificationKey(fee_key),
-    floor_bps: 0,
+    floor_bps: 1_000,
   }
 
 // Prices are in thousandths of a USD.
@@ -619,6 +619,85 @@ test disarm_rejects_while_impaired() {
 test disarm_rejects_single_source_recovery() {
   // One source back above the line is not enough to stop the clock.
   !run(Disarm(0), disarm_tx(965, 975, armed(now - hour), idle))
+}
+
+/// Feeds for USDA whose readings were both made at `t`.
+fn usda_feeds_at(a: Int, b: Int, t: Int) -> List<Input> {
+  [
+    feed_input("USDA-A", 0, charli3_datum(a, t, t + 2 * hour)),
+    feed_input("USDA-B", 1, orcfax_datum("CER/USDA-USD/3", b, t)),
+  ]
+}
+
+fn run_under(c: GuardConfig, action: GuardAction, t: Transaction) -> Bool {
+  guard.validate(c, Script(wallet_policy), wallet_token, own_hash, action, t)
+}
+
+test disarm_rejects_readings_made_before_the_arm() fail {
+  // Healthy readings from before the dip (made 20 minutes ago) cannot stop a
+  // clock that was started 10 minutes ago: a griefer could otherwise reset
+  // the arm delay and the auction with any old reading above the line.
+  run(
+    Disarm(0),
+    tx(
+      holdings(),
+      [armed(now - 10 * minute), idle],
+      [idle, idle],
+      [],
+      usda_feeds_at(998, 1001, now - 20 * minute),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test disarm_accepts_readings_made_after_the_arm() {
+  run(
+    Disarm(0),
+    tx(
+      holdings(),
+      [armed(now - 10 * minute), idle],
+      [idle, idle],
+      [],
+      usda_feeds_at(998, 1001, now - 5 * minute),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_rejects_a_reading_older_than_one_window() fail {
+  // With 10-minute windows, a reading below the line made 20 minutes ago
+  // (and not yet past the 1-hour feed age) cannot start the clock.
+  run_under(
+    GuardConfig { ..config, fill_window: 10 * minute },
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      usda_feeds_at(950, 955, now - 20 * minute),
+      now - minute,
+      now + minute,
+    ),
+  )
+}
+
+test arm_accepts_a_reading_inside_one_window() {
+  run_under(
+    GuardConfig { ..config, fill_window: 10 * minute },
+    Arm(0),
+    tx(
+      holdings(),
+      [idle, idle],
+      [armed(now + minute), idle],
+      [],
+      usda_feeds_at(950, 955, now - 5 * minute),
+      now - minute,
+      now + minute,
+    ),
+  )
 }
 
 test disarm_rejects_when_not_armed() {
@@ -1939,23 +2018,31 @@ test evacuate_refuses_a_source_below_the_floor() {
 }
 
 test evacuate_refuses_a_collapse_reported_by_both_sources() {
-  // Both sources at $0.01 (what two colluding feeds would report): owed at
-  // that price is tiny, and the floor refuses the sale outright.
-  let owed = 9_950
-  and {
-    evac_under(config, evac_tx(1_000_000, owed, 10, 10, 1000, 1002)),
-    !evac_under(
-      GuardConfig { ..config, floor_bps: 5_000 },
-      evac_tx(1_000_000, owed, 10, 10, 1000, 1002),
-    ),
-  }
+  // Both sources at $0.01 (what two colluding feeds would report): even the
+  // lowest floor an owner may set (10% of the line, $0.097) refuses the sale.
+  !evac_under(config, evac_tx(1_000_000, 9_950, 10, 10, 1000, 1002))
+}
+
+test evacuate_sells_just_above_the_lowest_floor() {
+  // Both sources at $0.10, above the lowest floor of $0.097: the sale goes
+  // ahead, at 100 USDA * 0.10 * 0.995 = 9.95 USDM.
+  evac_under(config, evac_tx(100_000_000, 9_950_000, 100, 100, 1000, 1002))
 }
 
 test config_rejects_a_floor_at_or_above_the_line() {
   and {
     !guard.config_valid(GuardConfig { ..config, floor_bps: 10_000 }),
-    !guard.config_valid(GuardConfig { ..config, floor_bps: -1 }),
     guard.config_valid(GuardConfig { ..config, floor_bps: 9_999 }),
+  }
+}
+
+test config_rejects_a_floor_below_a_tenth_of_the_line() {
+  // The floor cannot be turned off: 10% of the line is the lowest allowed.
+  and {
+    !guard.config_valid(GuardConfig { ..config, floor_bps: 0 }),
+    !guard.config_valid(GuardConfig { ..config, floor_bps: -1 }),
+    !guard.config_valid(GuardConfig { ..config, floor_bps: 999 }),
+    guard.config_valid(GuardConfig { ..config, floor_bps: 1_000 }),
   }
 }
 

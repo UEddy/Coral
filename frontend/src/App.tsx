@@ -6,8 +6,8 @@ import { PREPROD_RUN } from "./preprodRun";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
-const RUN_AT = Date.UTC(2026, 11, 12, 22, 34);
-const RUN_LABEL = "12 Dec depeg";
+const RUN_AT = Date.UTC(2026, 11, 13, 4, 2);
+const RUN_LABEL = "13 Dec depeg";
 
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -78,9 +78,9 @@ export function App() {
                     <Gauge key={g.coin} g={g} />
                   ))}
                   <p className="sources-key">
-                    Two feed keys crashed both USDA sources to $0.40, below the owner's floor: a keeper armed the wallet and
-                    sold nothing. Back at $0.90, it swapped out 500, 250 and 125 USDA in three windows, each paid to the owner
-                    in USDM. <a href="#run">See the transactions</a>.
+                    Two feed keys took both USDA sources to $0.90: a keeper armed the wallet and swapped out 500, 250 and
+                    125 USDA in three windows, each paid to the owner in USDM. A later crash to $0.40, below the owner's
+                    floor, armed it again and sold nothing. <a href="#run">See the transactions</a>.
                   </p>
                 </>
               ) : (
@@ -153,7 +153,7 @@ export function App() {
           <section className="block" id="run" aria-labelledby="run-title">
             <h2 id="run-title">A depeg, run on preprod</h2>
             <p className="lede">
-              On 12 December two feed keys, one per price source, crashed the demo USDA feeds to $0.40, below the owner's floor, then brought them back to $0.90. A keeper with its own key did the rest.
+              On 13 December two feed keys, one per price source, took the demo USDA feeds to $0.90, back to $1, then down to $0.40, below the owner's floor. A keeper with its own key did the rest.
               These are the transactions, in order. Each keeper and owner transaction passed the guard on chain.
             </p>
             <ol className="run">
@@ -164,9 +164,13 @@ export function App() {
                     <strong>{r.step}</strong>
                     <span>{r.detail}</span>
                   </span>
-                  <a className="tx" href={`https://preprod.cardanoscan.io/transaction/${r.tx}`} target="_blank" rel="noreferrer">
-                    {r.tx.slice(0, 8)}…{r.tx.slice(-4)}
-                  </a>
+                  <span className="txs">
+                    {[r.tx, ...(r.tx2 ? [r.tx2] : [])].map((h) => (
+                      <a key={h} className="tx" href={`https://preprod.cardanoscan.io/transaction/${h}`} target="_blank" rel="noreferrer">
+                        {h.slice(0, 8)}…{h.slice(-4)}
+                      </a>
+                    ))}
+                  </span>
                 </li>
               ))}
             </ol>
@@ -192,7 +196,7 @@ export function App() {
             <ol className="rules">
               <li>
                 <h3>Arm</h3>
-                <p>Both price sources are fresh, agree within 1%, and put the coin at or below your line. Nothing moves yet.</p>
+                <p>Both price sources, on readings no more than one window old, agree within 1% and put the coin at or below your line. Nothing moves yet.</p>
               </li>
               <li>
                 <h3>Wait</h3>
@@ -205,14 +209,14 @@ export function App() {
                 <h3>Swap out</h3>
                 <p>
                   Only that coin leaves, up to half the balance per window, and only while both sources price it at or above your floor
-                  (half your line in the demo). You receive a healthy stablecoin at the cautious price,
+                  (half your line in the demo, and never under a tenth of it). You receive a healthy stablecoin at the cautious price,
                   less a discount that starts at 0.5% and grows to 3%. The keeper also pays a 0.1% protocol fee on top; your
                   payout stays the same.
                 </p>
               </li>
               <li>
                 <h3>Disarm</h3>
-                <p>Both sources show the coin above your line again, and the swaps stop.</p>
+                <p>Both sources show the coin above your line again, on readings made after the arm, and the swaps stop.</p>
               </li>
             </ol>
             <p className="after-rules">

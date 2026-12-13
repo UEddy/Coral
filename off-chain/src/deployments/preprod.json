@@ -14,11 +14,11 @@
     "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",
     "settingsSeed": {
       "outputIndex": 1,
-      "txHash": "b67e8564ec2898377987df8aacd4c464aac131e90415295308e510efab978345"
+      "txHash": "196f10e8dbfc4ae388a4854510fdf77a3a401a6baa2f7e13b3d49af83efb5227"
     },
     "walletSeed": {
       "outputIndex": 2,
-      "txHash": "b67e8564ec2898377987df8aacd4c464aac131e90415295308e510efab978345"
+      "txHash": "196f10e8dbfc4ae388a4854510fdf77a3a401a6baa2f7e13b3d49af83efb5227"
     },
     "walletTokenName": "636f72616c",
     "applyDelay": 86400000,
@@ -215,17 +215,17 @@
     "refs": {
       "wallet": {
         "outputIndex": 1,
-        "txHash": "caef3d6988dc88ca1b978ea473a973897684531aa92fa5a15eae6283e60d10d5"
+        "txHash": "9e5dd2da0545d3388e154000be70a4ccd868924ecbaaee7a0d1d754bdb39cffe"
       },
       "guard": {
         "outputIndex": 0,
-        "txHash": "ab03c233bc6a9543e0bcc353a2dfc850197a44b604c36afc801b2f3c62576d58"
+        "txHash": "43faf14c8866944d13d1b6caf2619f0513e8de8b31dd5a4bfb87c54695da676c"
       }
     },
     "deployed": {
-      "guardHash": "19c29c4c1a03bea78286414648be803f016e5a597dca72fd97d2ffbd",
-      "walletHash": "010ff5320f617da7180942b2584785d67c53f09a693e21936e52d87a",
-      "depositorHash": "58230ba17c652d28c3e4ecec7ff1e325bb465b717fa2e051e6dd1ad3"
+      "guardHash": "cd27ad680bc42fc60fc235be7238d09ccedfccda720b006551d0ddb5",
+      "walletHash": "672c4c68bffaf62f2d7f6daa804d5b37a0630a572af7c424d462566a",
+      "depositorHash": "90f0cfbad79a15b35510a58d7c6196d68252f1c95dff6540e91cd58b"
     }
   }
 }

@@ -38,7 +38,7 @@ addresses network="preprod": _install
 demo-deploy: _install
     npx tsx src/cli.ts demo-deploy
 
-# Operator: publish USD prices to the demo feeds, e.g. `just market 0.90 1 1`.
+# Each feed key: publish USD prices to the demo feeds it holds, e.g. `just market 0.90 1 1`.
 market usda djed usdm ada="0.45": _install
     npx tsx src/cli.ts market {{usda}} {{djed}} {{usdm}} {{ada}}
 

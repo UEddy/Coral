@@ -18,6 +18,8 @@ const RUN_PHASES = [
 ];
 
 export function App() {
+  // On a phone both run phases start folded; on a wider screen the first is open.
+  const [wide] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 641px)").matches);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The board opens on the depeg I ran on preprod; "Live" reads the feeds now.
@@ -178,7 +180,7 @@ export function App() {
               did the rest. Each keeper and owner transaction passed the guard on chain.
             </p>
             {RUN_PHASES.map((phase, i) => (
-              <details key={phase.title} className="run-phase" open={i === 0}>
+              <details key={phase.title} className="run-phase" open={i === 0 && wide}>
                 <summary>
                   <strong>{phase.title}</strong> <span>{phase.steps.length} steps</span>
                 </summary>

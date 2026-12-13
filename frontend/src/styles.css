@@ -925,8 +925,10 @@ footer ul {
     flex-wrap: nowrap;
     overflow-x: auto;
     margin-inline: calc(-1 * var(--gutter));
-    padding-inline: var(--gutter);
+    padding-inline: var(--gutter) calc(var(--gutter) + 4.5rem);
     scrollbar-width: none;
+    /* Fade the right edge so the row reads as one that scrolls. */
+    mask-image: linear-gradient(to right, #000 82%, transparent);
   }
   .incident {
     flex: none;

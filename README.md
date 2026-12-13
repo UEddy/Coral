@@ -14,6 +14,8 @@ Built for the Cardano DevX Hackathon 2026. This is unaudited hackathon code runn
 
 **Pitch:** [`pitch/coral-pitch.pdf`](pitch/coral-pitch.pdf) (source `pitch/deck.html`, render with `node pitch/render.cjs`).
 
+**Live app:** [trycoral.vercel.app](https://trycoral.vercel.app), on preprod.
+
 **Start here:** `just frontend` runs the web app against preprod ([Run it](#run-it)). The deployed addresses are under [Preprod deployment](#preprod-deployment), the depeg I ran on chain under [A depeg, run on preprod](#a-depeg-run-on-preprod), and the rules, invariants and threat model in [`spec/coral.md`](spec/coral.md).
 
 ## Who it's for

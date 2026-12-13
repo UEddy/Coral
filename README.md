@@ -89,12 +89,14 @@ The replay assumes both oracle sources report the same price and a keeper takes 
 
 ## Run it
 
-Requirements: [just](https://just.systems), Node.js 22+ and [Aiken](https://aiken-lang.org) 1.1.24 (the version the deployed script hashes were built with). The devnet test also needs the Yaci DevKit CLI (`npm install -g @bloxbean/yaci-devkit`) and Java 21; without them `just test` skips it, unless `CARDANO_INIT_REQUIRE_DEVNET=1` is set.
+Requirements: [just](https://just.systems), Node.js 22+ and [Aiken](https://aiken-lang.org) 1.1.24 (the version the deployed script hashes were built with). The devnet test also needs the Yaci DevKit CLI (`npm install -g @bloxbean/yaci-devkit`) and Java 21; without them `just test` skips it, unless `CARDANO_INIT_REQUIRE_DEVNET=1` is set. The web app test builds the app and drives the bundle in Chromium through Playwright; without a browser it skips, unless `CORAL_REQUIRE_BROWSER=1` is set. CI sets both.
 
 ```bash
 just build    # validators → blueprint → off-chain library → web app
 just test     # Aiken tests, off-chain tests, web app tests, devnet end-to-end
 ```
+
+The web app test opens the built app with the chain provider blocked, on a desktop and a phone: it checks that the page renders with no provider, that each step of the preprod run links to its transactions, and that the replay recomputes when the line, the incident or the pool changes.
 
 The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, then arms, waits, evacuates, disarms and withdraws, and checks that twelve forbidden transactions are refused: eleven by the guard (among them the owner, as the wallet's admin, rewriting its permissions to drop the guard from the live wallet, a disarm on a healthy reading made before the arm, a swap priced from the readings that armed, a swap that skips the protocol fee, a swap below the owner's floor, and a withdrawal signed only by the published open-keeper key, which the precompiled wallet itself accepts as a member), and a deposit of a coin Coral does not watch by the wallet's deposit allow-list. CI runs the same test on a fresh devnet for each push.
 

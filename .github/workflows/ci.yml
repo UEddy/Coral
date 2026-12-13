@@ -1,8 +1,9 @@
 # Builds and tests the whole stack on each push and pull request: the Aiken
-# validators (aiken check), the off-chain library, the web app, and the
-# devnet end-to-end test on a throwaway Yaci DevKit chain. The devnet test is
-# required to run (CARDANO_INIT_REQUIRE_DEVNET), so a green run means the
-# depeg scenario ran on a real local chain, not that it was skipped.
+# validators (aiken check), the off-chain library, the web app (its built
+# bundle driven in Chromium), and the devnet end-to-end test on a throwaway
+# Yaci DevKit chain. The devnet and browser tests are required to run
+# (CARDANO_INIT_REQUIRE_DEVNET, CORAL_REQUIRE_BROWSER), so a green run means
+# they ran, not that they were skipped.
 
 name: ci
 
@@ -25,6 +26,7 @@ jobs:
     timeout-minutes: 40
     env:
       CARDANO_INIT_REQUIRE_DEVNET: "1"
+      CORAL_REQUIRE_BROWSER: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -52,6 +54,10 @@ jobs:
 
       - name: Build
         run: just build
+
+      - name: Install Chromium for the web app test
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
 
       - name: Test (on-chain, off-chain, web app, devnet end to end)
         run: just test

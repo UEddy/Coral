@@ -89,8 +89,9 @@ transaction.
   (`reference_publish`, `own_withdrawal_data(_in)`) and `contracts_library/authorization`.
   `coral_feed` and `mock_stable` exist only for the demo feeds and coins.
 - Off-chain (`off-chain/`): `src/coral/` holds the data encoders, a bigint
-  mirror of the on-chain pricing, Mesh `TxBuilder` parts, the client and the
-  keeper. The smart wallet, members Settings and withdraw-0 registration come
+  mirror of the on-chain pricing, Mesh `TxBuilder` parts, the client, the
+  keeper, the incident replay and a reader for the real Charli3 and Orcfax
+  preprod outputs. The smart wallet, members Settings and withdraw-0 registration come
   from `@contracts-library/meshjs` (v0.2.0, matching contracts-library-aiken
   v0.2.0). Keep the two versions pinned and bump them together.
 - The smart wallet and Settings validators are **not** in `blueprint/plutus.json`:

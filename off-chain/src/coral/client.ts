@@ -213,7 +213,7 @@ export function demoGuardConfig(d: DemoDeployment, ownerKeyHash: string, harborA
     discountMaxBps: 300,
     auctionLen: 1_800_000,
     // 0.1% of each payout to the operator, out of the keeper's 0.5-3% discount.
-        feeBps: 10,
+    feeBps: 10,
     feeTo: { kind: "key", hash: d.operatorKeyHash },
     // Below half the line, Coral stops selling and the owner decides.
     floorBps: 5_000,

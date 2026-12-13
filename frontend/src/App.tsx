@@ -7,7 +7,7 @@ import { RealOracles } from "./RealOracles";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
-const RUN_AT = Date.UTC(2026, 11, 13, 4, 2);
+const RUN_AT = Date.UTC(2026, 11, 13, 9, 4);
 const RUN_LABEL = "13 Dec depeg";
 
 // The run had two phases: the depeg to $0.90, then the crash below the floor.

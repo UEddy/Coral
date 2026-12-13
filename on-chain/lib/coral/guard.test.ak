@@ -1965,3 +1965,41 @@ test price_floor_is_a_share_of_the_line() {
     watched(usda, "USDA", "CER/USDA-USD/3"),
   ) == Rational(97 * 5_000, 100 * 10_000)
 }
+
+// ================================================================== Haven price cap
+// The haven is priced at its lower source but never above $1. Two sources
+// reporting the haven far above its peg must not shrink the owner's payout.
+
+test evacuate_refuses_a_payout_shrunk_by_an_inflated_haven() {
+  // USDM reported at $1,000 on both sources: uncapped, 100 USDA at $0.95
+  // would owe about 0.0945 USDM. Capped at $1, the full 94.525 USDM is owed.
+  and {
+    !evac(
+      evac_tx(
+        100_000_000,
+        owed_at_start / 1_000,
+        940,
+        950,
+        1_000_000,
+        1_000_000,
+      ),
+    ),
+    evac(evac_tx(100_000_000, owed_at_start, 940, 950, 1_000_000, 1_000_000)),
+  }
+}
+
+test evacuate_pays_a_haven_above_the_peg_as_if_at_the_peg() {
+  // USDM at $1.010 and $1.012: the owner is still owed 94.525 USDM, not 93.589.
+  and {
+    evac(evac_tx(100_000_000, owed_at_start, 940, 950, 1010, 1012)),
+    !evac(evac_tx(100_000_000, owed_at_start - 1, 940, 950, 1010, 1012)),
+  }
+}
+
+test haven_price_is_capped_at_one_dollar() {
+  and {
+    guard.haven_price(Rational(999, 1000)) == Rational(999, 1000),
+    pricing.lte(guard.haven_price(Rational(5, 1)), Rational(1, 1)),
+    pricing.lte(Rational(1, 1), guard.haven_price(Rational(5, 1))),
+  }
+}

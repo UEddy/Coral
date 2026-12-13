@@ -1,0 +1,231 @@
+{
+  "note": "Superseded on 12 Dec 2026 by the wallet in preprod.json. Its guard added the owner's price floor and rounded the protocol fee up, but priced the haven at its lower source with no ceiling: two sources reporting the haven far above $1 could shrink a payout towards zero while the watched coin stayed above the floor. Kept for the record.",
+  "demo": {
+    "networkId": 0,
+    "operatorKeyHash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b",
+    "feedAddress": "addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q",
+    "feedSeed": {
+      "txHash": "c63ca8a34a17b6397efdf2bff97220e4883109bad7b0737863654431b78ee482",
+      "outputIndex": 0
+    }
+  },
+  "wallet": {
+    "networkId": 0,
+    "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",
+    "settingsSeed": {
+      "outputIndex": 1,
+      "txHash": "2fa501b70ba68c74c6d5ca7d8cd5560a023158a172ff8fb3b59ac84ef725b2d7"
+    },
+    "walletSeed": {
+      "outputIndex": 0,
+      "txHash": "55b057430d9a96c77e38a27214beb2dd461557144fed674ff565fca2e214f6d0"
+    },
+    "walletTokenName": "636f72616c",
+    "applyDelay": 86400000,
+    "config": {
+      "owner": {
+        "kind": "key",
+        "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
+      },
+      "harbor": {
+        "kind": "key",
+        "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
+      },
+      "watched": [
+        {
+          "asset": {
+            "policy": "460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973",
+            "name": "7455534441"
+          },
+          "scale": {
+            "$bigint": "1000000"
+          },
+          "sources": [
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "43332d555344412d555344"
+                },
+                "layout": {
+                  "kind": "charli3",
+                  "entry": 0
+                }
+              }
+            },
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d555344412d414441"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/USDA-ADA/3"
+                }
+              },
+              "quote": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d4144412d555344"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/ADA-USD/3"
+                }
+              }
+            }
+          ],
+          "threshold": {
+            "num": {
+              "$bigint": "97"
+            },
+            "den": {
+              "$bigint": "100"
+            }
+          }
+        },
+        {
+          "asset": {
+            "policy": "460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973",
+            "name": "74444a4544"
+          },
+          "scale": {
+            "$bigint": "1000000"
+          },
+          "sources": [
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "43332d444a45442d555344"
+                },
+                "layout": {
+                  "kind": "charli3",
+                  "entry": 0
+                }
+              }
+            },
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d444a45442d414441"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/DJED-ADA/3"
+                }
+              },
+              "quote": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d4144412d555344"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/ADA-USD/3"
+                }
+              }
+            }
+          ],
+          "threshold": {
+            "num": {
+              "$bigint": "97"
+            },
+            "den": {
+              "$bigint": "100"
+            }
+          }
+        }
+      ],
+      "havens": [
+        {
+          "asset": {
+            "policy": "460d917b532cef5c560e9dced4f9db0f17b35a5ad4f3c4feb9663973",
+            "name": "745553444d"
+          },
+          "scale": {
+            "$bigint": "1000000"
+          },
+          "sources": [
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "43332d5553444d2d555344"
+                },
+                "layout": {
+                  "kind": "charli3",
+                  "entry": 0
+                }
+              }
+            },
+            {
+              "primary": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d5553444d2d414441"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/USDM-ADA/3"
+                }
+              },
+              "quote": {
+                "token": {
+                  "policy": "a560e6fcc3c190fe0d4a35b21bfc6f097ab08821eacb0b40a31f8423",
+                  "name": "4f46582d4144412d555344"
+                },
+                "layout": {
+                  "kind": "orcfax",
+                  "feedId": "CER/ADA-USD/3"
+                }
+              }
+            }
+          ],
+          "threshold": {
+            "num": {
+              "$bigint": "99"
+            },
+            "den": {
+              "$bigint": "100"
+            }
+          }
+        }
+      ],
+      "armDelay": 120000,
+      "maxValidity": 120000,
+      "maxFeedAge": 3600000,
+      "toleranceBps": 100,
+      "fillBps": 5000,
+      "fillWindow": 600000,
+      "discountMinBps": 50,
+      "discountMaxBps": 300,
+      "auctionLen": 1800000,
+      "feeBps": 10,
+      "feeTo": {
+        "kind": "key",
+        "hash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b"
+      },
+      "floorBps": 5000
+    },
+    "vaultAddress": "addr_test1wprqmytm2vkw7hzkp6wua48emv830v66tt208387h9nrjucxps6m5",
+    "harborAddress": "addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq",
+    "refs": {
+      "wallet": {
+        "outputIndex": 1,
+        "txHash": "fb7b421d2e413135a6628438c52995aace7b92c61935e2b90122afd4e6d53fec"
+      },
+      "guard": {
+        "outputIndex": 0,
+        "txHash": "65555328b6f8db1e7de3dc7d708c6a8c9f41a3a3aa114e3ca5405597ef6d9949"
+      }
+    },
+    "deployed": {
+      "guardHash": "b6d7a39211076da0d47751a8614e77b59819b3b05f9ce8cf7d0a4bb9",
+      "walletHash": "10c8f4752c85f2b3d5bc5b961f9b06008fb6b6c8e241ed3dd674e9e2",
+      "depositorHash": "875e52672861bc9957d7338cbcfe062d7d4ecd6b187e0e011c8c996b"
+    }
+  }
+}

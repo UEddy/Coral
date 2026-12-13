@@ -6,6 +6,7 @@
 //   addresses [network]            deployed script hashes, policy IDs and addresses (Markdown)
 //   demo-deploy                    mint the test coins and create the demo feeds (operator)
 //   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds (operator)
+//   feeds-split <address> <usda> <djed> <usdm>  move the Orcfax-style feeds to a second key (operator)
 //   fund <address> <usda> <djed> <usdm> send demo coins (operator)
 //   wallet-create <usda> <djed>    create a guarded wallet and deposit (owner)
 //   keeper [--loop]                run the keeper once, or once per 20 s
@@ -25,6 +26,7 @@ import {
   demoPricedAsset,
   deployDemo,
   fetchDemoFeeds,
+  splitDemoFeeds,
   fetchWallet,
   deployedHashes,
   deploymentDrift,
@@ -90,7 +92,8 @@ function printAddresses(network: string) {
   const d = demoScripts(dep.demo);
   const rows: [string, string, string][] = [
     ["`mock_stable`: demo USDA, DJED, USDM (policy; its address holds the reference scripts)", d.coinPolicy, dep.demo.feedAddress ? vaultAddressFor(dep.demo.operatorKeyHash, dep.demo.networkId) : ""],
-    ["`coral_feed`: demo price feed NFTs (policy; the feeds sit at the operator's address)", d.feedPolicy, dep.demo.feedAddress],
+    ["`coral_feed`: demo price feed NFTs (policy; the Charli3-style feeds sit at the operator's enterprise address)", d.feedPolicy, dep.demo.feedAddress],
+    ...(dep.demo.feedAddressB ? [["Second feed key: holds the Orcfax-style feeds (enterprise address)", deserializeAddress(dep.demo.feedAddressB).pubKeyHash, dep.demo.feedAddressB] as [string, string, string]] : []),
   ];
   if (dep.wallet) {
     const s = guardedWalletScripts(dep.wallet);
@@ -212,6 +215,21 @@ async function main() {
       return;
     }
 
+    case "feeds-split": {
+      const d = needDemo();
+      const [to, ...ps] = args;
+      if (!to) throw new Error("usage: feeds-split <second key's address> <usda> <djed> <usdm>");
+      const market: Market = { USDA: price(ps[0] ?? "1"), DJED: price(ps[1] ?? "1"), USDM: price(ps[2] ?? "1"), ADA: CALM_MARKET.ADA };
+      const { deployment, built } = await splitDemoFeeds(ctx, wallet, d, deserializeAddress(to).pubKeyHash, {
+        market,
+        now: await chainTime(provider),
+      });
+      await submit(built, "feeds-split");
+      saveDeployment(env.network, { ...dep, demo: deployment });
+      console.log(`Orcfax-style feeds now at ${deployment.feedAddressB}; saved deployments/${env.network}.json`);
+      return;
+    }
+
     case "fund": {
       const d = needDemo();
       const [to, ...qs] = args;
@@ -226,13 +244,24 @@ async function main() {
 
     case "wallet-create": {
       const d = needDemo();
-      if (dep.wallet?.refs?.guard) throw new Error("a guarded wallet already exists in this deployment file");
+      const deposit = (["USDA", "DJED"] as DemoCoin[])
+        .map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(args[i] ?? "0").toString() }))
+        .filter((a) => a.quantity !== "0");
       if (dep.wallet) {
-        // Resume a setup that stopped after the mint: publish the guard reference script.
+        // Resume a setup that stopped part-way: mint the wallet if it is not
+        // on chain yet, then publish the guard reference script.
         const spec = dep.wallet;
-        const h = await submit(await publishGuardScript(ctx, wallet, spec), "guard script");
-        const refs = await findReferenceScripts(ctx, spec, [spec.refs!.wallet!.txHash, h]);
-        saveDeployment(env.network, { ...dep, wallet: { ...spec, refs } });
+        const minted = await fetchWallet(ctx, spec).then(
+          () => true,
+          () => false,
+        );
+        if (minted && spec.refs?.guard) throw new Error("a guarded wallet already exists in this deployment file");
+        if (!minted) await submit(await mintGuardedWallet(ctx, wallet, spec, deposit), "mint wallet + register guard and deposit allow-list");
+        if (!spec.refs?.guard) {
+          const h = await submit(await publishGuardScript(ctx, wallet, spec), "guard script");
+          const refs = await findReferenceScripts(ctx, spec, [spec.refs!.wallet!.txHash, h]);
+          saveDeployment(env.network, { ...dep, wallet: { ...spec, refs } });
+        }
         console.log(`Guarded wallet ${guardedWalletScripts(spec).walletAddress}`);
         return;
       }
@@ -245,9 +274,6 @@ async function main() {
         deployed: deployedHashes(setup.spec),
       };
       saveDeployment(env.network, { ...dep, wallet: spec });
-      const deposit = (["USDA", "DJED"] as DemoCoin[])
-        .map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(args[i] ?? "0").toString() }))
-        .filter((a) => a.quantity !== "0");
       await submit(await mintGuardedWallet(ctx, wallet, spec, deposit), "mint wallet + register guard and deposit allow-list");
       const h3 = await submit(await publishGuardScript(ctx, wallet, spec), "guard script");
       spec = { ...spec, refs: await findReferenceScripts(ctx, spec, [h1, h3]) };

@@ -102,7 +102,7 @@ Coral needs exactly these things from the wallet:
 | `havens` | `List<PricedAsset>`: same shape; `threshold` is the line below which a haven is unhealthy | USDM at $0.99 |
 | `arm_delay` | ms from the arm to the first possible evacuation | 120 s (CLI), 10 s (test) |
 | `max_validity` | longest validity window a keeper transaction may have | 2 min |
-| `max_feed_age` | how old a reading may be at the window's upper bound | 1 h |
+| `max_feed_age` | how old a reading may be at the transaction's upper validity bound | 1 h |
 | `tolerance_bps` | how far the two sources may disagree | 100 (1%) |
 | `fill_bps`, `fill_window` | share of the window-start balance that may leave per window | 50% per 10 min |
 | `discount_min_bps`, `discount_max_bps`, `auction_len` | Dutch auction: discount goes linearly from min to max over `auction_len` | 0.5% → 3% over 30 min |
@@ -129,7 +129,7 @@ ADA/USD feed (Orcfax publishes CER pairs against ADA).
   The feed id must match and `denom > 0`. A test decodes a real Orcfax datum
   copied from Orcfax's documentation.
 
-A reading is **fresh** at the window's upper bound `u` when
+A reading is **fresh** at the transaction's upper validity bound `u` when
 `created ≤ u ≤ created + max_feed_age` and, for Charli3, `u ≤ expiry`.
 
 For an evacuation, the watched coin's readings must meet a stricter test:
@@ -215,9 +215,10 @@ expiry is re-armed, which restarts the delay and the auction.
    against `lower` means two windows' worth can never leave within one
    `fill_window` of real time, whatever validity ranges a keeper picks.
 5. **Price.** `d = discount(lower − (armed_at + arm_delay))` and
-   `owed = ceil(q × whi × scale_H × (10000 − d) / (hlo × scale_I × 10000))`,
-   with `owed > 0`. The impaired coin is priced at its higher source and the
-   haven at its lower one, so rounding and disagreement favour the owner.
+      `owed = ceil(q × whi × scale_H × (10000 − d) / (hp × scale_I × 10000))`,
+   with `owed > 0` and `hp = min(hlo, 1)`. The impaired coin is priced at its
+   higher source and the haven at its lower one, never above $1, so rounding,
+   disagreement and an inflated haven price all favour the owner.
 6. **Harbor.** Output `harbor_out_ix` pays the `harbor` payment credential.
    It holds at least `owed` of the haven coin, and its inline datum is the
    wallet input's `OutputReference`. The datum tag stops one payout from
@@ -251,7 +252,8 @@ Never send funds to the open-keeper key's addresses.
 | Transaction | Signers | Notes |
 |---|---|---|
 | Demo deploy | operator | mint 3 test coins; mint 7 feed NFTs (seed-gated); lock each feed with its datum at the operator's enterprise address |
-| Feed update | operator | spend and re-create each feed with a new datum |
+| Feeds split | operator | move the four Orcfax-style feeds to a second key's enterprise address (once) |
+| Feed update | operator; second feed key | each key spends and re-creates the feeds it holds with a new datum |
 | Setup | owner | launch the members Settings (spends seed A); park the wallet script as a reference script |
 | Mint wallet | owner | spend seed B; mint the wallet NFT; stake-register the guard (runs `publish`; the guard script is inline) and the deposit allow-list; wallet output with the idle state and the first deposit |
 | Publish guard | owner | park the guard script as a reference script for the keepers' transactions |
@@ -269,7 +271,9 @@ only has a `mint` handler, so nothing there can ever be spent.
    `fill_bps` of the window's base per window.
 3. Each evacuated unit is paid for, in the same transaction, at or above
       the guard's conservative price less at most `discount_max_bps`, and only
-   while both sources price the coin at or above the owner's floor.
+      while both sources price the coin at or above the owner's floor. The haven
+   is valued at no more than $1, so in haven coins the owner receives at least
+   `q × floor × (1 − discount_max)` (scaled), whatever the sources say.
 4. Nothing happens on one source's word: arming and evacuating need both
    sources fresh, in agreement and impaired. An evacuation also needs the
    haven healthy on both of its sources at most one `fill_window` old, and readings of the watched coin
@@ -286,16 +290,17 @@ only has a `mint` handler, so nothing there can ever be spent.
    itself, and the protocol fee is paid by the keeper, never by the owner.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
-(112 tests, 6 of them property-based; with the pricing and feed-policy
-tests, 122 on-chain tests in all), plus nine refusals in the devnet
+(115 tests, 6 of them property-based; with the pricing and feed-policy
+tests, 125 on-chain tests in all), plus ten refusals in the devnet
 end-to-end test.
 
 ## Threat model
 
 | Threat | Mitigation | Residual |
 |---|---|---|
-| A forged or compromised feed | two sources that share no feed must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo), one window's share at a time; in the demo one operator key runs both mock feeds |
+| A forged or compromised feed | two sources that share no feed must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo), one window's share at a time; the demo's two sources answer to two keys, both held by one person |
 | Both sources report a collapse that is false, or real but past saving | below `floor_bps` of the line on either source, no swap: the owner decides | between the floor and the line, Coral sells as configured |
+| Two haven sources report the haven far above $1, shrinking the payout while the watched coin stays above the floor | the haven is priced at `min(hlo, 1)`: a reading above the peg buys the keeper nothing | colluding haven sources can still call an unhealthy haven healthy |
 | A keeper splits a swap into dust so the protocol fee rounds to 0 | the fee rounds up, so a swap with `fee_bps > 0` pays at least one unit | none found |
 | Two "sources" share a feed (for example the same ADA/USD quote) | `config_valid` refuses a config whose two sources share any feed token | two feeds run by the same party; the owner picks the sources |
 | A stale feed during a fast move | `max_feed_age`, Charli3 expiry, freshness at the upper bound | the feeds' own update latency |

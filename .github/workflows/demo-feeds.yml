@@ -1,10 +1,13 @@
 # Keeps the demo price feeds on preprod fresh, so the web app's live view
 # shows current prices instead of "out of date". Hourly, it republishes a calm
-# market ($1 for each demo coin) with the operator's test key.
+# market ($1 for each demo coin). Each key publishes only the feeds it holds:
+# the operator's key the Charli3-style feeds, the second feed key the
+# Orcfax-style ones.
 #
-# It needs one repository secret, PREPROD_OPERATOR_MNEMONIC: the throwaway
-# preprod key that deployed the demo feeds. Without it, the job does nothing.
-# Never put a mainnet key here.
+# Repository secrets: PREPROD_OPERATOR_MNEMONIC, the throwaway preprod key that
+# deployed the demo feeds (without it, the job does nothing), and optionally
+# PREPROD_ORACLE_B_MNEMONIC, the second feed key (without it, the Orcfax-style
+# feeds are left as they are). Never put a mainnet key here.
 
 name: demo feeds
 
@@ -79,4 +82,19 @@ jobs:
         run: |
           npm ci --no-fund --no-audit --loglevel=error
           npm run bundle-blueprint
+          npx tsx src/cli.ts market "$USDA" "$DJED" "$USDM"
+
+      - name: Publish the second key's feeds
+        if: steps.key.outputs.ready == 'true'
+        working-directory: off-chain
+        env:
+          MNEMONIC: ${{ secrets.PREPROD_ORACLE_B_MNEMONIC }}
+          USDA: ${{ inputs.usda || '1' }}
+          DJED: ${{ inputs.djed || '1' }}
+          USDM: ${{ inputs.usdm || '1' }}
+        run: |
+          if [ -z "$MNEMONIC" ]; then
+            echo "PREPROD_ORACLE_B_MNEMONIC is not set; the Orcfax-style feeds stay as they are."
+            exit 0
+          fi
           npx tsx src/cli.ts market "$USDA" "$DJED" "$USDM"

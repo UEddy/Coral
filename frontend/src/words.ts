@@ -26,6 +26,8 @@ export function decisionText(d: KeeperDecision, n: Names): string {
       if (d.reason === "arm delay") return `${n.watched(d.watchIx)} is armed. Swaps open at ${n.time(d.until)}`;
       if (d.reason === "a reading newer than the arm")
         return `${n.watched(d.watchIx)} is armed. A swap waits for a price reading made after the arm`;
+            if (d.reason === "below the owner's floor")
+        return `${n.watched(d.watchIx)} is below the owner's floor on a price source. Coral will not sell it; the owner decides`;
       if (d.reason === "arm expiring")
         return `${n.watched(d.watchIx)}'s arm is about to expire. It can be armed again at ${n.time(d.until)}`;
       return `This window's swap allowance for ${n.watched(d.watchIx)} is used. The next window opens at ${n.time(d.until)}`;

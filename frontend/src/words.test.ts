@@ -66,7 +66,10 @@ describe("keeper decisions in words", () => {
   it("says when a wait ends, for each reason", () => {
     const wait = (reason: string): KeeperDecision => ({ kind: "wait", watchIx: 1, until: 0, reason });
     expect(decisionText(wait("arm delay"), names)).toBe("DJED is armed. Swaps open at 14:05");
-    expect(decisionText(wait("arm expiring"), names)).toContain("can be armed again at 14:05");
+        expect(decisionText(wait("arm expiring"), names)).toContain("can be armed again at 14:05");
+    expect(decisionText(wait("below the owner's floor"), names)).toBe(
+      "DJED is below the owner's floor on a price source. Coral will not sell it; the owner decides",
+    );
     expect(decisionText(wait("rate limit"), names)).toContain("next window opens at 14:05");
     expect(decisionCommand(wait("rate limit"))).toBeNull();
   });

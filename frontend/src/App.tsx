@@ -6,7 +6,7 @@ import { PREPROD_RUN } from "./preprodRun";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
-const RUN_AT = Date.UTC(2026, 11, 12, 21, 20);
+const RUN_AT = Date.UTC(2026, 11, 12, 22, 34);
 const RUN_LABEL = "12 Dec depeg";
 
 export function App() {
@@ -48,7 +48,7 @@ export function App() {
               <h1 id="hero-title">Your stablecoins step aside when they lose their peg.</h1>
               <p>
                 Coral watches the stablecoins in your Cardano smart wallet. When two price sources both put one at or below
-                your line, it swaps that coin out in limited amounts for a healthy one, paid to you in the same transaction.
+                your line, a keeper can swap that coin out in limited amounts for a healthy one, paid to you in the same transaction.
               </p>
               <div className="actions">
                 <a className="button" href="#wallet">
@@ -78,7 +78,7 @@ export function App() {
                     <Gauge key={g.coin} g={g} />
                   ))}
                   <p className="sources-key">
-                    The operator crashed both USDA sources to $0.40, below the owner's floor: a keeper armed the wallet and
+                    Two feed keys crashed both USDA sources to $0.40, below the owner's floor: a keeper armed the wallet and
                     sold nothing. Back at $0.90, it swapped out 500, 250 and 125 USDA in three windows, each paid to the owner
                     in USDM. <a href="#run">See the transactions</a>.
                   </p>
@@ -153,7 +153,7 @@ export function App() {
           <section className="block" id="run" aria-labelledby="run-title">
             <h2 id="run-title">A depeg, run on preprod</h2>
             <p className="lede">
-              On 12 December the operator crashed the demo USDA feeds to $0.40, below the owner's floor, then brought them back to $0.90. A keeper with its own key did the rest.
+              On 12 December two feed keys, one per price source, crashed the demo USDA feeds to $0.40, below the owner's floor, then brought them back to $0.90. A keeper with its own key did the rest.
               These are the transactions, in order. Each keeper and owner transaction passed the guard on chain.
             </p>
             <ol className="run">
@@ -216,7 +216,7 @@ export function App() {
               </li>
             </ol>
             <p className="after-rules">
-              The cautious price values your coin at the higher of the two sources and the coin you receive at the lower one.
+              The cautious price values your coin at the higher of the two sources and the coin you receive at the lower one, never above $1.
               The full rules and threat model are in the{" "}
               <a href="https://github.com/UEddy/Coral/blob/main/spec/coral.md">specification</a>.
             </p>

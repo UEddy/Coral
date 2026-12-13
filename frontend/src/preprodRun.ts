@@ -5,14 +5,14 @@
 export type RunStep = { step: string; detail: string; tx: string; kind: "operator" | "keeper" | "owner" };
 
 export const PREPROD_RUN: RunStep[] = [
-  { step: "USDA collapses to $0.40", detail: "Both demo sources updated by the operator", tx: "65cdbd1ad1dd82fafd017e254fecfd18d5577adbbb3e47adc07e15c7bd7dc762", kind: "operator" },
-  { step: "Arm", detail: "Both sources below the line. Nothing leaves the wallet", tx: "4dacec7ba6fd310b206a1d9c80fcd407c7b0dd59afdfe35afd676edfd2a886b9", kind: "keeper" },
-  { step: "A fresh reading below the owner's floor", detail: "Under the $0.485 floor: the keeper waits and sells nothing", tx: "81027d123674a381162ba0143043f6910a25668ed8d05a901ba0272a75939d1c", kind: "operator" },
-  { step: "USDA back up to $0.90", detail: "Above the floor, still below the line. A reading made after the arm", tx: "4e9af0250dc24958e43e6e9f253ad2a8c89a6d81200d1874d77cdfe4ad5e9330", kind: "operator" },
-  { step: "Swap out 500 USDA", detail: "Window 1: at least 446.805 USDM to the owner, discount 0.71%. Protocol fee (paid by the keeper) 0.446805 USDM", tx: "a996adefce255e741d3e6d568664bdb28f15dd0fea854c1d53558448afa4d705", kind: "keeper" },
-  { step: "Swap out 250 USDA", detail: "Window 2: half of what was left, discount 1.81%. Protocol fee (paid by the keeper) 0.220928 USDM", tx: "aac14df2487f8c72d56edb4e86ac027f9b1aa9d1a97eab2314c716e561f7893f", kind: "keeper" },
-  { step: "Swap out 125 USDA", detail: "Window 3: half again, discount 2.92%. Protocol fee (paid by the keeper) 0.109215 USDM", tx: "ca5ae85e1ba887481b12f155177e914f9934e43d60c26f4d5ae5dfe66b505803", kind: "keeper" },
-  { step: "USDA back to $1", detail: "Both sources back above the line", tx: "cae7e5afb990d2f68f88a23496ba1877a557b752dad28eae1ac785220f28766b", kind: "operator" },
-  { step: "Disarm", detail: "Both sources above the line. Swaps stop", tx: "d2502394ef7d0430221e8f52f67248503f46dbec3d35974a5be5500963556e98", kind: "keeper" },
-  { step: "Owner withdraws 100 DJED", detail: "The owner's signature alone; the guard steps aside", tx: "b67e8564ec2898377987df8aacd4c464aac131e90415295308e510efab978345", kind: "owner" },
+  { step: "USDA collapses to $0.40", detail: "Both sources updated, each by its own key", tx: "c64c124cfef9b6f46f16c1db5ef4fea96f7dbbfbbfcfe4902baefd69ce36c01a", kind: "operator" },
+  { step: "Arm", detail: "Both sources below the line. Nothing leaves the wallet", tx: "079260d87b389a3bcd809b796e3c42789c5ff590105258c725fc2f09bed345d7", kind: "keeper" },
+  { step: "A fresh reading below the owner's floor", detail: "Under the $0.485 floor: the keeper waits and sells nothing", tx: "719788d5f7b4cf5d6b1649207c5535acf17e109d44f67980709d20fa77b2dd09", kind: "operator" },
+  { step: "USDA back up to $0.90", detail: "Above the floor, still below the line. A reading made after the arm", tx: "a57f74f27e35f570c97cc054dcf9063bfdbc36e3c533a3c8392abeb7e5afb761", kind: "operator" },
+  { step: "Swap out 500 USDA", detail: "Window 1: at least 446.58 USDM to the owner, discount 0.76%. Protocol fee (paid by the keeper) 0.44658 USDM", tx: "d77276d339d9b776c718d51c157d31d32c57ea5efbc5790c67e960894c6b36d0", kind: "keeper" },
+  { step: "Swap out 250 USDA", detail: "Window 2: half of what was left, discount 1.79%. Protocol fee (paid by the keeper) 0.220973 USDM", tx: "40051ef6767d416210fda7669caf47289d12706fd7e13517598f8f5cccc1d6e8", kind: "keeper" },
+  { step: "Swap out 125 USDA", detail: "Window 3: half again, discount 2.86%. Protocol fee (paid by the keeper) 0.109283 USDM", tx: "20cd5000f1ea8062983e3a6e717c6d2bdd910abdf8abb1a2c97164e442872871", kind: "keeper" },
+  { step: "USDA back to $1", detail: "Both sources back above the line", tx: "05d365198a260c3a0439c1131646b3f06e78dbca66879d680877d6a586632553", kind: "operator" },
+  { step: "Disarm", detail: "Both sources above the line. Swaps stop", tx: "d9f22d390389b3916ac10eb559186c76414df596c11f073918197da0881f1de3", kind: "keeper" },
+  { step: "Owner withdraws 100 DJED", detail: "The owner's signature alone; the guard steps aside", tx: "196f10e8dbfc4ae388a4854510fdf77a3a401a6baa2f7e13b3d49af83efb5227", kind: "owner" },
 ];

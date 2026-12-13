@@ -68,3 +68,7 @@ replay: _install
 
 clean:
     @rm -rf node_modules dist
+
+# Operator: move the Orcfax-style feeds to a second key, so the two sources answer to two keys.
+feeds-split address usda="1" djed="1" usdm="1": _install
+    npx tsx src/cli.ts feeds-split {{address}} {{usda}} {{djed}} {{usdm}}

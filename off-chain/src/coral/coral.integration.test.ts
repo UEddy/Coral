@@ -254,8 +254,10 @@ async function refused(p: Promise<unknown>, why: string) {
     await publish({ ...CALM_MARKET, USDA: r(90, 100) });
 
     // Underpaying the harbor is refused.
-    const probe = await evacuate({ ...(await keeperIn()), harborAddress: owner.address }, 0, 0);
-    await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address, payout: probe.quote.owed - 1n }, 0, 0), "underpay the harbor");
+    // One snapshot for both, so the discount (which rises with time) is the same.
+    const at = await keeperIn();
+    const probe = await evacuate({ ...at, harborAddress: owner.address }, 0, 0);
+    await refused(evacuate({ ...at, harborAddress: owner.address, payout: probe.quote.owed - 1n }, 0, 0), "underpay the harbor");
     // Skipping the protocol fee is refused.
     await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address, fee: 0n }, 0, 0), "skip the protocol fee");
     // Paying the wrong harbor is refused.
@@ -303,9 +305,27 @@ async function refused(p: Promise<unknown>, why: string) {
     w = await fetchWallet(ctx, spec);
     expect(w.state[0].armedAt).toBe(0n);
 
+    // ---- the published open-keeper key is a wallet member, so it passes the
+    // wallet's signature check; the guard still refuses an owner's withdrawal
+    // in its name.
+    step("the open-keeper key cannot withdraw as the owner");
+    const t = await chainTime(provider);
+    await refused(
+      ownerWithdraw(ctx, keeper.wallet, spec, {
+        payoutAddress: keeper.address,
+        payout: [
+          { unit: "lovelace", quantity: "2000000" },
+          { unit: unit(DJED), quantity: units(200).toString() },
+        ],
+        validFrom: t,
+        validUntil: t + 300_000,
+        signerKeyHash: OPEN_KEEPER.keyHash,
+      }),
+      "withdraw with the open-keeper key alone",
+    );
+
     // ---- the owner takes DJED out freely
     step("the owner takes DJED out freely");
-    const t = await chainTime(provider);
     await submit(
       await ownerWithdraw(ctx, owner.wallet, spec, {
         payoutAddress: owner.address,

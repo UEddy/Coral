@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { agree, decodeFeed, discountBps, quorumOf, requiredPayout } from "./pricing.js";
 import { charli3Datum, guardActionToData, orcfaxDatum, type PricedAsset } from "./data.js";
 import { deserializeDatum, serializeData } from "@meshsdk/core";
-import { r } from "./client.js";
+import { havenPrice, r } from "./client.js";
 
 // The off-chain pricing must give the validator's numbers exactly, or a keeper
 // would build transactions the guard refuses. These mirror the on-chain tests
@@ -93,5 +93,12 @@ describe("redeemers", () => {
       alternative: 3,
       fields: [1, 0, 2],
     });
+  });
+});
+
+describe("haven price", () => {
+  it("is the lower source, capped at $1 as on chain", () => {
+    expect(havenPrice(r(999, 1000))).toEqual(r(999, 1000));
+    expect(havenPrice(r(5))).toEqual({ num: 1n, den: 1n });
   });
 });

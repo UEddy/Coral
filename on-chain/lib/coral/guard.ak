@@ -76,6 +76,14 @@ pub fn protocol_fee(c: GuardConfig, owed: Int) -> Int {
   pricing.ceil_div(owed * c.fee_bps, pricing.bps_denominator)
 }
 
+/// The price Coral pays a haven at: its lower source, but never above $1. A
+/// haven is a stablecoin, so a reading above the peg buys the keeper nothing:
+/// without the cap, two sources inflating the haven's price could shrink a
+/// payout towards zero while the watched coin stays above the owner's floor.
+pub fn haven_price(hlo: Rational) -> Rational {
+  pricing.min(hlo, Rational(1, 1))
+}
+
 /// The lowest price at which Coral sells a watched coin: `floor_bps` of its
 /// line.
 pub fn price_floor(c: GuardConfig, w: PricedAsset) -> Rational {
@@ -441,7 +449,7 @@ pub fn validate(
         s.filled + q
       }
       // Dutch auction, priced conservatively: the impaired coin at the higher
-      // source price, the haven coin at the lower one.
+      // source price, the haven coin at the lower one, capped at $1.
       let discount = pricing.discount_bps(
         lower - auction_start,
         config.auction_len,
@@ -452,7 +460,7 @@ pub fn validate(
         q,
         whi,
         w.scale,
-        hlo,
+        haven_price(hlo),
         h.scale,
         discount,
       )

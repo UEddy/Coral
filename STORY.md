@@ -34,6 +34,6 @@ The mark is a branch of staghorn coral with a wave breaking across its crown.
 
 ## Where it stands
 
-Coral runs on preprod today. A full depeg ran on chain on 12 December 2026: a crash to $0.40 that the keeper armed on but could not sell into, because it was below the owner's floor, then at $0.90 three swaps with the discount rising from 0.71% to 2.92%, each paying the protocol fee, disarm and an owner withdrawal, with the operator, the keeper and the owner each on their own key. The transactions are listed in the [README](README.md#a-depeg-run-on-preprod). The demo price feeds are mocks that follow the real oracle layouts, and the code is unaudited.
+Coral runs on preprod today. A full depeg ran on chain on 12 December 2026: a crash to $0.40 that the keeper armed on but could not sell into, because it was below the owner's floor, then at $0.90 three swaps with the discount rising from 0.76% to 2.86%, each paying the protocol fee, disarm and an owner withdrawal, with each price source, the keeper and the owner on keys of their own. The transactions are listed in the [README](README.md#a-depeg-run-on-preprod). The demo price feeds are mocks that follow the real oracle layouts, and the code is unaudited.
 
 The path to mainnet is to read live Charli3 and Orcfax outputs, have the contracts reviewed, and start with treasuries that hold stablecoins and cannot watch a screen all weekend.

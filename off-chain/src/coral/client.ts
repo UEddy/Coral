@@ -130,7 +130,13 @@ export type DemoDeployment = {
    * apart from the operator's wallet address, so ordinary payments never
    * sweep a feed NFT into change.
    */
-  feedAddress: string;
+    feedAddress: string;
+  /**
+   * Where the Orcfax-style feeds live once `feeds-split` has moved them to a
+   * second key's enterprise address, so the two price sources answer to two
+   * keys: moving a coin's price on both then takes both keys.
+   */
+  feedAddressB?: string;
   /** The UTxO the feed policy is parameterised by. */
   feedSeed: OutRef;
 };
@@ -280,18 +286,27 @@ export async function deployDemo(
 
 /** The feed UTxOs, by feed name, at the feed address. */
 export async function fetchDemoFeeds(ctx: CoralContext, d: DemoDeployment): Promise<Record<DemoFeed, UTxO>> {
-  const utxos = await ctx.provider.fetchAddressUTxOs(d.feedAddress);
+    const utxos = (
+    await Promise.all([d.feedAddress, d.feedAddressB].filter((a): a is string => !!a).map((a) => ctx.provider.fetchAddressUTxOs(a)))
+  ).flat();
   const out = {} as Record<DemoFeed, UTxO>;
   for (const name of DEMO_FEEDS) {
     const unit = unitOf(demoFeed(d, name).token);
     const u = utxos.find((x) => x.output.amount.some((a) => a.unit === unit));
-    if (!u) throw new Error(`feed ${name} not found at the feed address`);
+        if (!u) throw new Error(`feed ${name} not found at the feed addresses`);
     out[name] = u;
   }
   return out;
 }
 
-/** Publish a new market observation to all seven demo feeds (operator-signed). */
+/** The demo feeds of one source family: Charli3-style (`C3-`) or Orcfax-style (`OFX-`). */
+export const feedFamily = (name: DemoFeed): "charli3" | "orcfax" => (name.startsWith("C3-") ? "charli3" : "orcfax");
+
+/**
+ * Publish a new market observation to the demo feeds the signer holds: all
+ * seven while one key holds them, or one source family each after
+ * `feeds-split`.
+ */
 export async function updateDemoFeeds(
   ctx: CoralContext,
   operator: TxWallet,
@@ -299,7 +314,10 @@ export async function updateDemoFeeds(
   p: { market: Market; now: number },
 ): Promise<BuiltTx> {
   const feeds = await fetchDemoFeeds(ctx, d);
-  const parts: PartEntry[] = DEMO_FEEDS.map((name) => [
+  const signer = deserializeAddress(await operator.getChangeAddress()).pubKeyHash;
+  const mine = DEMO_FEEDS.filter((name) => deserializeAddress(feeds[name].output.address).pubKeyHash === signer);
+  if (mine.length === 0) throw new Error("this key holds none of the demo feeds");
+  const parts: PartEntry[] = mine.map((name) => [
     spend.pubKey({ utxo: feeds[name] }),
     output({
       address: feeds[name].output.address,
@@ -307,7 +325,30 @@ export async function updateDemoFeeds(
       datum: { type: "inline", data: demoFeedDatum(name, p.market, p.now) },
     }),
   ]);
-  return builder(ctx).build(parts, { payer: operator });
+    return builder(ctx).build(parts, { payer: operator });
+}
+
+/**
+ * Move the Orcfax-style feeds, with a fresh reading, from the operator to a second
+ * key's enterprise address. After this, the operator publishes the
+ * Charli3-style source and the second key the Orcfax-style one.
+ */
+export async function splitDemoFeeds(
+  ctx: CoralContext,
+  operator: TxWallet,
+  d: DemoDeployment,
+  oracleBKeyHash: string,
+  p: { market: Market; now: number },
+): Promise<{ deployment: DemoDeployment; built: BuiltTx }> {
+  if (d.feedAddressB) throw new Error("the feeds are already split");
+  if (oracleBKeyHash === d.operatorKeyHash) throw new Error("the second feed key must differ from the operator");
+  const feedAddressB = serializeAddressObj(pubKeyAddress(oracleBKeyHash), ctx.networkId);
+  const feeds = await fetchDemoFeeds(ctx, d);
+  const parts: PartEntry[] = DEMO_FEEDS.filter((n) => feedFamily(n) === "orcfax").map((name) => [
+    spend.pubKey({ utxo: feeds[name] }),
+    output({ address: feedAddressB, value: feeds[name].output.amount, datum: { type: "inline", data: demoFeedDatum(name, p.market, p.now) } }),
+  ]);
+  return { deployment: { ...d, feedAddressB }, built: await builder(ctx).build(parts, { payer: operator }) };
 }
 
 /** Send coins from the operator to an address (demo funding). */
@@ -941,6 +982,11 @@ export function protocolFee(config: Partial<Pick<GuardConfig, "feeBps">>, owed: 
   return ceilDiv(owed * BigInt(config.feeBps ?? 0), BPS);
 }
 
+/** The price the guard pays a haven at: its lower source, capped at $1 (see `haven_price` on chain). */
+export function havenPrice(low: Rational): Rational {
+  return lte(low, { num: 1n, den: 1n }) ? low : { num: 1n, den: 1n };
+}
+
 /** The lowest price at which the guard sells a watched coin: `floorBps` of its line. */
 export function priceFloor(config: Partial<Pick<GuardConfig, "floorBps">>, w: PricedAsset): Rational {
   return { num: w.threshold.num * BigInt(config.floorBps ?? 0), den: w.threshold.den * BPS };
@@ -999,7 +1045,7 @@ export function quoteEvacuation(
     config.discountMinBps,
     config.discountMaxBps,
   );
-  const owed = take > 0n ? requiredPayout(take, watched.high, w.scale, haven.low, h.scale, discount) : 0n;
+  const owed = take > 0n ? requiredPayout(take, watched.high, w.scale, havenPrice(haven.low), h.scale, discount) : 0n;
   return {
     take,
     owed,
@@ -1081,7 +1127,15 @@ export async function ownerWithdraw(
   ctx: CoralContext,
   owner: TxWallet,
   spec: GuardedWalletSpec,
-  p: { payoutAddress: string; payout: Asset[]; validFrom: number; validUntil: number; resetState?: boolean },
+  p: {
+    payoutAddress: string;
+    payout: Asset[];
+    validFrom: number;
+    validUntil: number;
+    resetState?: boolean;
+    /** Tests only: name another key as the signer, to check the guard refuses it. */
+    signerKeyHash?: string;
+  },
 ): Promise<BuiltTx> {
   const refs = requireRefs(spec);
   const s = guardedWalletScripts(spec);
@@ -1099,7 +1153,7 @@ export async function ownerWithdraw(
     guardHash: s.guardHash,
     nextState: p.resetState ? w.state.map(() => IDLE) : w.state,
     continuation,
-    ownerKeyHash: spec.ownerKeyHash,
+    ownerKeyHash: p.signerKeyHash ?? spec.ownerKeyHash,
     payoutAddress: p.payoutAddress,
     payout: p.payout,
     validFrom: p.validFrom,

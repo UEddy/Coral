@@ -1,5 +1,6 @@
 # Keeps the demo price feeds on preprod fresh, so the web app's live view
-# shows current prices instead of "out of date". Hourly, it republishes a calm
+# shows current prices instead of "out of date". Scheduled hourly (GitHub may
+# delay or skip a scheduled run), it republishes a calm
 # market ($1 for each demo coin). Each key publishes only the feeds it holds:
 # the operator's key the Charli3-style feeds, the second feed key the
 # Orcfax-style ones.

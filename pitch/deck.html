@@ -114,9 +114,8 @@ td.num, th.num { text-align: right; }
   <g font-family="Bricolage" font-weight="700" font-size="15" fill="#fff" text-anchor="middle">
     <circle cx="196" cy="104" r="13" fill="#0f2a36"/><text x="196" y="109">1</text>
     <circle cx="270" cy="110" r="13" fill="#0f2a36"/><text x="270" y="115">2</text>
-    <circle cx="420" cy="111" r="13" fill="#0f2a36"/><text x="420" y="116">3</text>
-    <circle cx="640" cy="111" r="13" fill="#ee5d50"/><text x="640" y="116">4</text>
-    <circle cx="932" cy="30" r="13" fill="#2b7a68"/><text x="932" y="35">5</text>
+    <circle cx="640" cy="111" r="13" fill="#ee5d50"/><text x="640" y="116">3</text>
+    <circle cx="932" cy="30" r="13" fill="#2b7a68"/><text x="932" y="35">4</text>
   </g>
   <g fill="#ee5d50"><rect x="520" y="128" width="40" height="8" rx="4"/><rect x="620" y="128" width="40" height="8" rx="4"/><rect x="720" y="128" width="40" height="8" rx="4"/></g>
 </svg>
@@ -285,7 +284,7 @@ td.num, th.num { text-align: right; }
 <section class="slide">
   <h2>From preprod to mainnet in three steps.</h2>
   <ul class="plain" style="max-width:60ch">
-    <li><b>1. Live oracles</b><span>Read real Charli3 and Orcfax outputs in place of the demo feeds. The guard already finds an Orcfax fact by its feed id; the config then names each provider's live policy.</span></li>
+    <li><b>1. Live oracles</b><span>Read real Charli3 and Orcfax outputs in place of the demo feeds. The guard already finds an Orcfax fact by its feed id; the config then names each provider's live policy. The config is fixed, so a provider's policy change means a new wallet.</span></li>
     <li><b>2. Review and audit</b><span>Contract review with the contracts-library team, then an external audit.</span></li>
     <li><b>3. Two design partners</b><span>Treasuries that hold Cardano stablecoins, guarded on mainnet with small balances first.</span></li>
     <li><b>Throughout: a funded keeper</b><span>One keeper holding haven coins for the partners, while the open keeper stays available to anyone.</span></li>

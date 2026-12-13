@@ -22,7 +22,7 @@ Off-chain mirror: `off-chain/src/coral/*.ts`.
 |---|---|---|
 | Owner | the owner credential (a key, or a script authorized the library's way) | anything: `OwnerAction` passes whatever the wallet spends, as long as the guard's state stays well formed |
 | Keeper | any wallet, plus the published open-keeper key | arm, disarm and evacuate, only on the terms below |
-| Oracle operators | the feed NFTs | publish prices (Charli3 and Orcfax layouts) |
+| Oracle operators | the feed tokens | publish prices (Charli3 and Orcfax layouts) |
 | Harbor | the harbor address, whose payment part is a key (normally the owner's address) | receives the haven coin |
 | Fee recipient | the `fee_to` credential, a key (the operator's, in the demo) | receives the protocol fee |
 
@@ -32,9 +32,11 @@ Off-chain mirror: `off-chain/src/coral/*.ts`.
   mints it and Coral does not touch it.
 - **Watched coins**: stablecoins the guard protects (6 decimals in the demo).
 - **Haven coins**: coins the guard pays out in. A coin cannot be both.
-- **Feed NFTs**: one per price feed. A feed is the reference input that holds
-  its NFT. In the demo they come from `coral_feed`, a one-shot policy that
-  mints all of them in one transaction, and the test coins come from
+- **Feed tokens**: a feed is the reference input that holds its token. A
+  Charli3 feed has its own NFT; Orcfax marks all its facts with one token,
+  and the guard picks the fact whose statement names the feed id. In the
+  demo the feeds come from `coral_feed`, a one-shot policy that mints one NFT
+  per feed in one transaction, and the test coins come from
   `mock_stable` (operator-signed mint).
 
 ## How it composes with the smart wallet

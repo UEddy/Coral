@@ -267,7 +267,7 @@ export function App() {
           <div>
             <h2>Built with</h2>
             <ul>
-              <li>contracts-library: the smart wallet, Settings and withdraw-zero conventions Coral plugs into</li>
+              <li>contracts-library: the smart wallet, Settings and withdraw-0 conventions Coral plugs into</li>
               <li>cardano-init, Aiken, MeshJS and Yaci DevKit</li>
               <li>Koios or Blockfrost for chain data; price histories from Coinbase, Bitstamp and CoinGecko</li>
             </ul>

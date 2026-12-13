@@ -35,6 +35,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
   const [installed, setInstalled] = useState<{ id: string; name: string }[]>([]);
   const [conn, setConn] = useState<Connected | null>(null);
   const [decision, setDecision] = useState<KeeperDecision | null>(null);
+  const [decideFailed, setDecideFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ text: string; tx?: string; error?: boolean } | null>(null);
   const [coin, setCoin] = useState<DemoCoin>("USDA");
@@ -57,8 +58,11 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
           utxos.reduce((n, u) => n + BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? "0"), 0n);
       }
       const d = await decide({ ctx, spec, feedUtxos: snap.feeds, now: snap.now, havenBalance });
-      if (live) setDecision(d);
-    })().catch((e) => live && setStatus({ text: (e as Error).message, error: true }));
+      if (live) {
+        setDecision(d);
+        setDecideFailed(false);
+      }
+    })().catch(() => live && setDecideFailed(true));
     return () => {
       live = false;
     };
@@ -198,11 +202,10 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
         <h3>Act as its keeper</h3>
         {decision ? (
           <p className="next-action">{decisionText(decision, names)}</p>
+        ) : decideFailed || (snap && !spec) ? (
+          <p className="note">Could not work out the keeper's next step from preprod. It tries again in 30 seconds.</p>
         ) : (
-          <div className="skeleton" role="status">
-            <span className="sr-only">Checking the feeds…</span>
-            <div className="skeleton-line" aria-hidden="true" />
-          </div>
+          <p className="note" role="status">Checking the feeds on preprod…</p>
         )}
         <p className="note">
           Anyone can be the keeper. The keeper key is public on purpose: the contract, not the key, decides what a keeper

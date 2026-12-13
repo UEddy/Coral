@@ -1,5 +1,5 @@
 {
-  "note": "Superseded on 13 Dec 2026 by the wallet in preprod.json. Its guard priced the haven at no more than $1 and its run used one key per price source, but it armed on readings up to the full feed age (1 h) old and disarmed on any fresh reading, even one made before the arm, and it accepted an owner's floor of 0. Kept for the record.",
+  "note": "Superseded on 13 Dec 2026 by the wallet in preprod-v9.json. Its guard priced the haven at no more than $1 and its run used one key per price source, but it armed on readings up to the full feed age (1 h) old and disarmed on any fresh reading, even one made before the arm, and it accepted an owner's floor of 0. Kept for the record.",
   "demo": {
     "networkId": 0,
     "operatorKeyHash": "06f29c11f0c906bb87077c03407ccd47b253459e86e480ec5276ae3b",

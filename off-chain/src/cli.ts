@@ -7,8 +7,8 @@
 //   addresses [network]            deployed script hashes, policy IDs and addresses (Markdown)
 //   demo-deploy                    mint the test coins and create the demo feeds (operator)
 //   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds this key holds (each feed key)
-//   feeds-split <address> <usda> <djed> <usdm>  move the Orcfax-style feeds to a second key (operator)
-//   fund <address> <usda> <djed> <usdm> [ada]  send demo coins and ADA, 10 by default (operator)
+//   feeds-split <address> [usda djed usdm]   move the Orcfax-style feeds to a second key (operator)
+//   fund <address> [usda djed usdm ada]       send demo coins (0 by default) and ADA (10 by default) (operator)
 //   wallet-create <usda> <djed>    create a guarded wallet and deposit (owner)
 //   keeper [--loop]                run the keeper once, or once per 20 s
 //   withdraw <USDA|DJED|USDM> <amount>  owner withdrawal
@@ -242,7 +242,7 @@ async function main() {
     case "feeds-split": {
       const d = needDemo();
       const [to, ...ps] = args;
-      if (!to) throw new Error("usage: feeds-split <second key's address> <usda> <djed> <usdm>");
+      if (!to) throw new Error("usage: feeds-split <second key's address> [usda djed usdm, 1 by default]");
       const market: Market = { USDA: price(ps[0] ?? "1"), DJED: price(ps[1] ?? "1"), USDM: price(ps[2] ?? "1"), ADA: CALM_MARKET.ADA };
       const { deployment, built } = await splitDemoFeeds(ctx, wallet, d, deserializeAddress(to).pubKeyHash, {
         market,
@@ -257,7 +257,7 @@ async function main() {
     case "fund": {
       const d = needDemo();
       const [to, ...qs] = args;
-      if (!to) throw new Error("usage: fund <address> <usda> <djed> <usdm> [ada, default 10]");
+      if (!to) throw new Error("usage: fund <address> [usda djed usdm, 0 by default] [ada, 10 by default]");
       const value = [
         { unit: "lovelace", quantity: amount(qs[3] ?? "10").toString() },
         ...DEMO_COINS.map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(qs[i] ?? "0").toString() })),

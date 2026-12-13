@@ -46,16 +46,21 @@ export function createProvider(c: ProviderConfig): ChainProvider {
       // without a key Koios sees "Bearer undefined" and answers 403, which
       // Mesh reports as an empty wallet.)
       // With a custom base URL Mesh always sends `Bearer <key>` (its typings
-      // only show the one-argument form); the proxy in front of it drops the
-      // header when no key was given.
+      // only show the one-argument form), so without a key the header is
+      // removed here and any proxy in front of Koios can pass requests as is.
       if (c.baseUrl) {
         const AtUrl = KoiosProvider as unknown as new (baseUrl: string, token?: string) => KoiosProvider;
-        return new AtUrl(c.baseUrl, c.apiKey ?? "");
+        const p = new AtUrl(c.baseUrl, c.apiKey ?? "");
+        if (!c.apiKey) {
+          const http = (p as unknown as { _axiosInstance?: { defaults: { headers: Record<string, unknown> } } })._axiosInstance;
+          if (http) delete http.defaults.headers.Authorization;
+        }
+        return p;
       }
       return c.apiKey
         ? new KoiosProvider(c.network === "mainnet" ? "api" : c.network, c.apiKey)
         : new KoiosProvider(c.network === "mainnet" ? "api" : c.network);
-        case "blockfrost":
+    case "blockfrost":
       // Mesh treats a string starting with "http" as a base URL.
       return c.baseUrl ? new BlockfrostProvider(c.baseUrl) : new BlockfrostProvider(c.apiKey);
   }

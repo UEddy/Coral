@@ -3,14 +3,18 @@
 // package from a frontend or backend don't have to supply plutus.json.
 //
 // Runs automatically before build/test/start (npm "pre" hooks). Reads
-// ../blueprint/plutus.json if present; otherwise emits a null placeholder so
-// the sources still type-check before the on-chain component has been built.
+// ../blueprint/plutus.json if present. Without it (no Aiken on this machine),
+// it falls back to src/deployments/preprod.blueprint.json, the blueprint the
+// preprod deployment was built from; src/deployment.test.ts checks that this
+// record matches a fresh build. With neither, it emits a null placeholder so
+// the sources still type-check.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const blueprintPath = resolve(here, "..", "..", "blueprint", "plutus.json");
+const recordedPath = resolve(here, "..", "src", "deployments", "preprod.blueprint.json");
 const outPath = resolve(here, "..", "src", "blueprint.generated.ts");
 
 const header =
@@ -19,14 +23,19 @@ const header =
   'import type { Blueprint } from "./blueprint.js";\n\n';
 
 let body;
-if (existsSync(blueprintPath)) {
-  const blueprint = JSON.parse(readFileSync(blueprintPath, "utf-8"));
+const source = existsSync(blueprintPath) ? blueprintPath : existsSync(recordedPath) ? recordedPath : null;
+if (source) {
+  const blueprint = JSON.parse(readFileSync(source, "utf-8"));
   body = `export const bundledBlueprint: Blueprint | null = ${JSON.stringify(
     blueprint,
     null,
     2,
   )};\n`;
-  console.log(`Bundled ${blueprint.validators?.length ?? 0} validators from blueprint.`);
+  console.log(
+    source === blueprintPath
+      ? `Bundled ${blueprint.validators?.length ?? 0} validators from blueprint.`
+      : `No fresh blueprint: bundled ${blueprint.validators?.length ?? 0} validators from the one recorded with the preprod deployment.`,
+  );
 } else {
   body = "export const bundledBlueprint: Blueprint | null = null;\n";
   console.log("No blueprint found; emitted a null placeholder.");

@@ -99,7 +99,7 @@ The replay assumes both oracle sources report the same price and a keeper takes 
 
 ## Run it
 
-Requirements: [just](https://just.systems), Node.js 22+ and [Aiken](https://aiken-lang.org) 1.1.24 (the version the deployed script hashes were built with). The devnet test also needs the Yaci DevKit CLI (`npm install -g @bloxbean/yaci-devkit`) and Java 21; without them `just test` skips it, unless `CARDANO_INIT_REQUIRE_DEVNET=1` is set. The web app test builds the app and drives the bundle in Chromium through Playwright; without a browser it skips, unless `CORAL_REQUIRE_BROWSER=1` is set. CI sets both.
+Requirements: [just](https://just.systems), Node.js 22+ and [Aiken](https://aiken-lang.org) 1.1.24 (the version the deployed script hashes were built with). `just frontend` alone runs without Aiken: the off-chain library then bundles [`preprod.blueprint.json`](off-chain/src/deployments/preprod.blueprint.json), the blueprint the preprod deployment was built from, and a test checks that it matches a fresh build. The devnet test also needs the Yaci DevKit CLI (`npm install -g @bloxbean/yaci-devkit`) and Java 21; without them `just test` skips it, unless `CARDANO_INIT_REQUIRE_DEVNET=1` is set. The web app test builds the app and drives the bundle in Chromium through Playwright; without a browser it skips, unless `CORAL_REQUIRE_BROWSER=1` is set. CI sets both.
 
 ```bash
 just build    # validators → blueprint → off-chain library → web app
@@ -116,7 +116,7 @@ The devnet test starts Yaci DevKit, deploys Coral, creates a guarded wallet, the
 just frontend    # http://localhost:5173, against preprod
 ```
 
-It reads preprod through Koios with no key. To use your own provider, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_PROVIDER` (`koios` or `blockfrost`) and `VITE_PROVIDER_API_KEY`. Connect a CIP-30 wallet set to preprod to run the keeper or, with the owner's key, withdraw from the demo wallet. The page also reads the real Charli3 ADA/USD output and Orcfax's preprod facts, the way the guard reads a feed, and says whether the guard would arm on them (today it would not: the Charli3 reading is a year old, and Orcfax's preprod address holds no facts).
+It reads preprod through Koios with no key, through `/koios` on the same server, because Koios does not reliably send CORS headers. To host it, import the repository on [Vercel](https://vercel.com) with `frontend` as the root directory: [`frontend/vercel.json`](frontend/vercel.json) builds the off-chain library first and forwards `/koios` to Koios. To use your own provider, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_PROVIDER` (`koios` or `blockfrost`) and `VITE_PROVIDER_API_KEY`. Connect a CIP-30 wallet set to preprod to run the keeper or, with the owner's key, withdraw from the demo wallet. The page also reads the real Charli3 ADA/USD output and Orcfax's preprod facts, the way the guard reads a feed, and says whether the guard would arm on them (today it would not: the Charli3 reading is a year old, and Orcfax's preprod address holds no facts).
 
 ### The command line
 

@@ -21,7 +21,7 @@ These invariants are what let the components compose. Preserve them in any chang
 4. **Every component is standalone and composable.** Each component `Justfile` exposes `build`, `test`, `clean` and must succeed on its own. `dev` is **optional and per-component** (only where a real watch/daemon/devnet mode exists) and is **never** aggregated at the top level.
 5. **Components talk to the contract, not to each other.** There is no direct dependency between, say, `off-chain/` and `on-chain/` — only through `blueprint/` and `.env`.
 
-**Two deliberate exceptions in Coral.** `frontend/` depends on the off-chain library (`coral-off-chain` from `file:../off-chain`) so the app reuses the SDK instead of duplicating transaction code; it still gets script bytes only from the blueprint that library bundles. The root `frontend` target serves that one component's `dev` after building what it needs; it is not an aggregate of dev modes.
+**Two deliberate exceptions in Coral.** `frontend/` depends on the off-chain library (`coral-off-chain` from `file:../off-chain`) so the app reuses the SDK instead of duplicating transaction code; it still gets script bytes only from the blueprint that library bundles. The root `frontend` target serves that one component's `dev` after building what it needs; it is not an aggregate of dev modes. Without Aiken (or `blueprint/plutus.json`), the off-chain bundler falls back to `off-chain/src/deployments/preprod.blueprint.json`, the blueprint the preprod deployment was built from; `off-chain/src/deployment.test.ts` checks it against a fresh build, so record it again with each redeploy.
 
 ## Layout
 

@@ -40,12 +40,14 @@ test-frontend:
     @echo '{{BOLD + CYAN}}▶ frontend · testing · Vite{{NORMAL}}'
     @just -f frontend/Justfile test
 
-# One command to try the app: builds the validators and the off-chain library
-# (so the app's scripts match the deployment), then serves one
+# One command to try the app: builds the validators when Aiken is installed
+# (otherwise the off-chain library bundles the blueprint recorded with the
+# preprod deployment), builds the off-chain library, then serves one
 # component (not an aggregate of dev modes). Settings: frontend/.env.example.
 
 # Serve the web app on http://localhost:5173 against Cardano preprod
-frontend: build-on-chain
+frontend:
+    @if command -v aiken >/dev/null 2>&1; then just build-on-chain; else echo 'Aiken not found: using the blueprint recorded with the preprod deployment'; fi
     @just -f off-chain/Justfile build
     @just -f frontend/Justfile dev
 

@@ -47,6 +47,7 @@ import {
   walletDatumToData,
   walletDepositRedeemer,
   walletMintRedeemer,
+  walletUpdatePermissionsParts,
 } from "@contracts-library/meshjs";
 
 import {
@@ -1178,6 +1179,26 @@ export async function ownerWithdraw(
     payout: p.payout,
     validFrom: p.validFrom,
     validUntil: p.validUntil,
+  });
+  return builder(ctx).build(parts, { payer: owner });
+}
+
+/**
+ * Tests only: the wallet admin (the owner) rewrites the wallet's permissions
+ * to drop the guard from a live wallet, unregistering its stake credential.
+ * The guard's `publish` refuses this unless the wallet NFT burns in the same
+ * transaction; without that rule, the published open-keeper key would be left
+ * as a member with nothing watching it.
+ */
+export async function dropGuardFromLiveWallet(ctx: CoralContext, owner: TxWallet, spec: GuardedWalletSpec): Promise<BuiltTx> {
+  const s = guardedWalletScripts(spec);
+  const w = await fetchWallet(ctx, spec);
+  const parts = walletUpdatePermissionsParts({
+    script: s.wallet,
+    walletUtxo: w.utxo,
+    newDatum: { spenders: [], depositors: [{ scriptHash: s.depositorHash, data: STATELESS }] },
+    admin: { kind: "key", hash: spec.ownerKeyHash },
+    deregisterScripts: [s.guard],
   });
   return builder(ctx).build(parts, { payer: owner });
 }

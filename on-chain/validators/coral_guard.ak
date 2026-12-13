@@ -6,9 +6,11 @@
 //// only on the terms below; anything else needs the owner.
 ////
 //// - Arm: both price sources show a watched coin at or below its depeg line.
-//// - Disarm: both show it healthy again.
-//// - Evacuate: armed for `arm_delay`, still impaired, the haven coin healthy.
-////   Only the impaired coin leaves (rate limited per window); the harbor is
+//// - Disarm: both show it healthy again, on readings made after the arm.
+//// - Evacuate: armed for `arm_delay`, still impaired on readings made after
+////   the arm and no older than one window, at or above the owner's floor, the
+////   haven coin healthy. Only the impaired coin leaves (rate limited per
+////   window); the harbor is
 ////   paid in the haven coin at the conservative price minus a Dutch-auction
 ////   discount, in the same transaction.
 ////

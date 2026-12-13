@@ -17,6 +17,7 @@ import {
   deployDemo,
   depositToWallet,
   disarm,
+  dropGuardFromLiveWallet,
   evacuate,
   fetchDemoFeeds,
   fetchWallet,
@@ -80,7 +81,7 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90, 
 const units = (n: number) => BigInt(n) * DEMO_SCALE;
 
 /** Expect the guard (script evaluation) to refuse: not any other build error. */
-async function refused(p: Promise<unknown>, why: string) {
+async function refused(p: Promise<unknown>, why: string, purpose: RegExp = /withdrawal/) {
   const err = await p.then(
     () => new Error(`expected a refusal: ${why}`),
     (e: unknown) => e as Error,
@@ -88,8 +89,10 @@ async function refused(p: Promise<unknown>, why: string) {
   const msg = String((err as Error)?.message ?? err);
   if (process.env.CORAL_E2E_VERBOSE) console.log(`refused (${why}):`, msg.slice(0, 300));
   // Coral's scripts run as withdrawals (the guard on spends, the deposit
-  // allow-list on deposits): one of them is the script that refuses.
-  expect(msg, why).toMatch(/withdrawal: script evaluation failed/);
+  // allow-list on deposits), and the guard's publish handler on its stake
+  // certificate: one of them is the script that refuses.
+  expect(msg, why).toMatch(/script evaluation failed/);
+  expect(msg, why).toMatch(purpose);
   expect(msg, why).not.toMatch(/expected a refusal/);
 }
 
@@ -312,6 +315,12 @@ async function refused(p: Promise<unknown>, why: string) {
     await submit(await disarm(await keeperIn(), 0), asKeeper);
     w = await fetchWallet(ctx, spec);
     expect(w.state[0].armedAt).toBe(0n);
+
+    // ---- the owner, as the wallet's admin, cannot drop the guard while the
+    // wallet lives: unregistering the guard runs its publish handler, which
+    // refuses unless the wallet NFT burns.
+    step("the admin cannot drop the guard from a live wallet");
+    await refused(dropGuardFromLiveWallet(ctx, owner.wallet, spec), "drop the guard from a live wallet", /certificate/);
 
     // ---- the published open-keeper key is a wallet member, so it passes the
     // wallet's signature check; the guard still refuses an owner's withdrawal

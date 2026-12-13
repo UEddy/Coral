@@ -6,7 +6,7 @@
 export type RunStep = { step: string; detail: string; tx: string; tx2?: string; kind: "feeds" | "keeper" | "owner" };
 
 export const PREPROD_RUN: RunStep[] = [
-  { step: "USDA falls to $0.90", detail: "Both sources updated, each by its own key", tx: "715a7b68d4b255194aa22030d137424fac0c602b033f7496d3df067f7210e8d7", tx2: "718ef90a7a53f34b0e711e00e6663fa3978814c297904b120659c8839bebf0d5", kind: "feeds" },
+  { step: "USDA moves up to $0.90", detail: "Both sources updated, each by its own key", tx: "715a7b68d4b255194aa22030d137424fac0c602b033f7496d3df067f7210e8d7", tx2: "718ef90a7a53f34b0e711e00e6663fa3978814c297904b120659c8839bebf0d5", kind: "feeds" },
   { step: "Arm", detail: "Both sources below the line, on readings under 10 minutes old. Nothing leaves the wallet", tx: "c7377597d3430307bc5c4d0aaa0c6207fb4b4c9dfa2fd657cb9913624e2a90a0", kind: "keeper" },
   { step: "Readings after the arm", detail: "Both keys republish $0.90 once the arm delay has passed", tx: "aab44115fcc6351adea5350b35a92352b04b90a4d51e0767005647f093f50cb6", tx2: "e87989ec64a45fec05e50891c4efc2eb65cab5e17aa98775bc1d35be7ee4f7d1", kind: "feeds" },
   { step: "Swap out 500 USDA", detail: "Window 1: at least 446.625 USDM to the owner, discount 0.75%. Protocol fee (paid by the keeper) 0.446625 USDM", tx: "b261b908ccb097f75059da2837dfa74453437ace7cb19b8e7f29e734f65cf9a1", kind: "keeper" },

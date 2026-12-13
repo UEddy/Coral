@@ -210,7 +210,7 @@ export function App() {
                 <p>
                   Only that coin leaves, up to half the balance per window, and only while both sources price it at or above your floor
                   (half your line in the demo, and never under a tenth of it). You receive a healthy stablecoin at the cautious price,
-                  less a discount that starts at 0.5% and grows to 3%. The keeper also pays a 0.1% protocol fee on top; your
+                  less a discount that starts at 0.5% and grows to 3%. The keeper also pays a protocol fee on top (0.1% in the demo); your
                   payout stays the same.
                 </p>
               </li>

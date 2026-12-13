@@ -299,7 +299,7 @@ only has a `mint` handler, so nothing there can ever be spent.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
 (121 tests, 6 of them property-based; with the pricing and feed-policy
-tests, 131 on-chain tests in all), plus eleven refusals in the devnet
+tests, 131 on-chain tests in all), plus twelve refusals in the devnet
 end-to-end test.
 
 ## Threat model

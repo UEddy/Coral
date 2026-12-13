@@ -46,7 +46,7 @@ lines.push(
   "The timed sale uses the same trigger, then sells a third of the starting balance at each of three hourly",
   "closes, with no arm delay, no second source and no stop on a recovery. Coral's keeper takes only what it",
   "can resell into the pool within its discount. End value as a share of the starting holding,",
-  "stop-loss / timed sale / Coral (Coral in bold where it beats both):",
+  "stop-loss / timed sale / Coral (Coral in bold where it swapped and beats both; \"held\" where it never swapped):",
   "",
   `| Incident | ${SLIPPAGE_HOLDINGS.map((h) => `${money(h)} held`).join(" | ")} |`,
   `|---|${SLIPPAGE_HOLDINGS.map(() => "---").join("|")}|`,
@@ -54,8 +54,10 @@ lines.push(
     const cells = SLIPPAGE_HOLDINGS.map((h) => {
       const r = replay(s, h, { ...REPLAY_PROFILE, pool: SLIPPAGE_POOL });
       const pct = (v: number) => `${((100 * v) / h).toFixed(1)}%`;
-      const best = r.coral.final > Math.max(r.stopLoss.final, r.timed.final) + 0.5;
-      return `${pct(r.stopLoss.final)} / ${pct(r.timed.final)} / ${best ? `**${pct(r.coral.final)}**` : pct(r.coral.final)}`;
+      const held = r.coral.evacuated <= 0;
+      const best = !held && r.coral.final > Math.max(r.stopLoss.final, r.timed.final) + 0.5;
+      const coral = held ? `${pct(r.coral.final)} held` : best ? `**${pct(r.coral.final)}**` : pct(r.coral.final);
+      return `${pct(r.stopLoss.final)} / ${pct(r.timed.final)} / ${coral}`;
     });
     return `| ${s.title} | ${cells.join(" | ")} |`;
   }),

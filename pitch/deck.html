@@ -182,16 +182,16 @@ td.num, th.num { text-align: right; }
 
 <!-- 5 Evidence -->
 <section class="slide">
-  <h2>In a thin pool, Coral wins once the balance is large.</h2>
+  <h2>In a thin pool, Coral keeps the most at a million coins.</h2>
   <table>
     <tr><th>Five real depegs, line $0.97, $1.9M pool</th><th class="num">100k coins: one swap / timed / Coral</th><th class="num">1M coins: one swap / timed / Coral</th></tr>
     <tr><td>UST collapse, May 2022</td><td class="num">84.5% / 90.3% / 82.1%</td><td class="num">46.2% / 69.7% / <b>71.7%</b></td></tr>
     <tr><td>USDC after SVB, March 2023</td><td class="num">84.4% / 86.1% / <b>89.3%</b></td><td class="num">46.1% / 66.8% / <b>95.4%</b></td></tr>
     <tr class="hl"><td>USDA, January 2026</td><td class="num">86.4% / 93.1% / <b>94.2%</b></td><td class="num">47.0% / 71.6% / <b>95.4%</b></td></tr>
-    <tr><td>DJED, November 2026 (no swap)</td><td class="num">87.5% / 93.5% / <b>108.4%</b></td><td class="num">47.4% / 71.9% / <b>108.4%</b></td></tr>
-    <tr><td>USDA, December 2026 (no swap)</td><td class="num">87.4% / 93.7% / <b>100.2%</b></td><td class="num">47.4% / 72.0% / <b>100.2%</b></td></tr>
+    <tr><td>DJED, November 2026 (no swap)</td><td class="num">87.5% / 93.5% / 108.4%</td><td class="num">47.4% / 71.9% / 108.4%</td></tr>
+    <tr><td>USDA, December 2026 (no swap)</td><td class="num">87.4% / 93.7% / 100.2%</td><td class="num">47.4% / 72.0% / 100.2%</td></tr>
   </table>
-  <p class="note">End value as a share of the start. The pool is the size of the one a holder lost $6M of slippage in, buying USDA. The timed sale sells a third of the start per hour from the same trigger. Coral's keeper takes only what it can resell within its discount; the arm delay sat out the two short dips. With no slippage at all, a stop-loss or a timed sale does better in three of the five. Replay settings: 1-hour arm delay, 33% of the balance per hour, discount 0.5–3% over 6 hours. Hourly data from Coinbase, Bitstamp and CoinGecko.</p>
+  <p class="note">End value as a share of the start. The pool is the size of the one a holder lost $6M of slippage in, buying USDA. The timed sale sells a third of the start per hour from the same trigger. Coral's keeper takes only what it can resell within its discount; the arm delay sat out the two short dips. Where Coral never swapped, its figure is what holding kept. At 100k coins a timed sale did better through UST; with no slippage at all, a stop-loss or a timed sale does better in three of the five. Replay settings: 1-hour arm delay, 33% of the balance per hour, discount 0.5–3% over 6 hours. Hourly data from Coinbase, Bitstamp and CoinGecko.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>7</span></div>
 </section>
 
@@ -237,7 +237,7 @@ td.num, th.num { text-align: right; }
     <div>
       <div class="stat">0.30% <span style="font-size:32px">a year</span></div>
       <div class="stat-label">of each guarded balance, invoiced, for a keeper that stays online with haven coins ready.</div>
-      <p class="note" style="font-size:17px">A treasury guarding $1M pays $3,000 a year: less than one rushed exit at a 1% loss. The keeper also pays 0.1% of each payout to the protocol, out of its discount; the guard checks it.</p>
+      <p class="note" style="font-size:17px">A treasury guarding $1M pays $3,000 a year: less than one rushed exit at a 1% loss. The keeper also pays a protocol fee the owner opts into (0.1% of each payout in the demo), out of its discount; the guard checks it.</p>
     </div>
     <div>
       <table>

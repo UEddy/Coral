@@ -95,7 +95,8 @@ pub type GuardConfig {
   /// Owner's price floor, in bps of each watched coin's line. A swap needs
   /// both sources at or above `threshold × floor_bps / 10000`; below it Coral
   /// stops selling and the owner decides. It caps what two colluding or
-  /// broken oracles can take. 0 turns it off.
+  /// broken oracles can take. At least `min_floor_bps` (10% of the line), so
+  /// it cannot be turned off.
   floor_bps: Int,
 }
 

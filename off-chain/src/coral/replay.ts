@@ -31,7 +31,7 @@ export type ReplayProfile = Pick<
   "armDelay" | "fillBps" | "fillWindow" | "discountMinBps" | "discountMaxBps" | "auctionLen"
 > & {
   threshold: number;
-  /** The owner's price floor, in bps of the line (see GuardConfig.floorBps); omit for none. */
+  /** The owner's price floor, in bps of the line (see GuardConfig.floorBps); omit to model no floor, which the guard itself never accepts. */
   floorBps?: number;
   /** A constant-product pool both strategies sell into; omit for no slippage. */
   pool?: Pool;

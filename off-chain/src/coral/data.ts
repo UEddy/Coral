@@ -48,7 +48,7 @@ export type GuardConfig = {
   feeBps: number;
     /** Receives the protocol fee. */
   feeTo: Credential;
-  /** Owner's price floor (bps of each watched coin's line): below it on either source, no swap. 0 = off. */
+  /** Owner's price floor (bps of each watched coin's line): below it on either source, no swap. From 1000 (10% of the line) to 9999: it cannot be turned off. */
   floorBps: number;
 };
 

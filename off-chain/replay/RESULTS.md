@@ -23,15 +23,15 @@ the USDA pool in the November 2025 swap), fee 0.3%, line $0.97. The stop-loss se
 The timed sale uses the same trigger, then sells a third of the starting balance at each of three hourly
 closes, with no arm delay, no second source and no stop on a recovery. Coral's keeper takes only what it
 can resell into the pool within its discount. End value as a share of the starting holding,
-stop-loss / timed sale / Coral (Coral in bold where it beats both):
+stop-loss / timed sale / Coral (Coral in bold where it swapped and beats both; "held" where it never swapped):
 
 | Incident | $10,000 held | $100,000 held | $1,000,000 held | $6,000,000 held |
 |---|---|---|---|---|
 | UST (TerraUSD) collapse, May 2022 | 92.2% / 93.0% / 86.0% | 84.5% / 90.3% / 82.1% | 46.2% / 69.7% / **71.7%** | 13.1% / 30.7% / 29.2% |
 | USDC depeg after the SVB failure, March 2023 | 92.1% / 88.7% / 88.4% | 84.4% / 86.1% / **89.3%** | 46.1% / 66.8% / **95.4%** | 13.1% / 29.8% / **99.2%** |
 | USDA (Anzens) depeg, January 2026 | 94.3% / 96.0% / 94.5% | 86.4% / 93.1% / **94.2%** | 47.0% / 71.6% / **95.4%** | 13.3% / 31.4% / **99.2%** |
-| DJED depeg, November 2026 | 95.6% / 96.4% / **108.4%** | 87.5% / 93.5% / **108.4%** | 47.4% / 71.9% / **108.4%** | 13.4% / 31.5% / **108.4%** |
-| USDA (Anzens) dip, December 2026 (to 12 Dec) | 95.4% / 96.6% / **100.2%** | 87.4% / 93.7% / **100.2%** | 47.4% / 72.0% / **100.2%** | 13.4% / 31.5% / **100.2%** |
+| DJED depeg, November 2026 | 95.6% / 96.4% / 108.4% held | 87.5% / 93.5% / 108.4% held | 47.4% / 71.9% / 108.4% held | 13.4% / 31.5% / 108.4% held |
+| USDA (Anzens) dip, December 2026 (to 12 Dec) | 95.4% / 96.6% / 100.2% held | 87.4% / 93.7% / 100.2% held | 47.4% / 72.0% / 100.2% held | 13.4% / 31.5% / 100.2% held |
 
 The pool's price is assumed to return to the series price between points (arbitrage), which
 favours Coral's slices; a real keeper can also sell elsewhere, which favours Coral too.

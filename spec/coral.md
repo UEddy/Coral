@@ -329,7 +329,7 @@ end-to-end test.
 
 | Threat | Mitigation | Residual |
 |---|---|---|
-| A forged or compromised feed | a coin's two sources, which share no feed token with each other, must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo, never under 10% of the line), one window's share at a time: at the demo's 50% per 10-minute window that is about 98% of the balance in an hour, at the floor price less the discount; the demo's two sources answer to two keys, both held by one person (and both sit in one CI workflow's secrets) |
+| A forged or compromised feed | a coin's two sources, which share no feed token with each other, must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo, never under 10% of the line), one window's share at a time: at the demo's 50% per 10-minute window that is about 98% of the balance in an hour, at the floor price less the discount; the demo's two sources answer to two keys, both held by one person; the feed workflow uses only the operator's |
 | Both sources report a collapse that is false, or real but past saving | below `floor_bps` of the line on either source, no swap: the owner decides | between the floor and the line, Coral sells as configured |
 | Two haven sources report the haven far above $1, shrinking the payout while the watched coin stays above the floor | the haven is priced at `min(hlo, 1)`: a reading above the peg buys the keeper nothing | colluding haven sources can still call an unhealthy haven healthy |
 | A keeper splits a swap into dust so the protocol fee rounds to 0 | the fee rounds up, so a swap with `fee_bps > 0` pays at least one unit | none found |

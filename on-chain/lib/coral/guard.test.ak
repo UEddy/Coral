@@ -1632,6 +1632,37 @@ test prop_no_second_window_within_fill_window(
   !evac(second_fill(u1, u1 + gap, u1 + gap + v2))
 }
 
+test prop_evacuate_whole_transaction(
+  x via fuzz.tuple3(
+    fuzz.int_between(1, 300_000_000),
+    fuzz.int_between(97, 950),
+    fuzz.int_between(0, 1_000),
+  ),
+) {
+  // A whole Evacuate transaction, armed with the auction just open (0.5%):
+  // any amount up to 300 USDA against a 1000 USDA window base (25% per
+  // window), USDA on two sources that agree within the 2% tolerance, below
+  // the $0.97 line and at or above the $0.097 floor, USDM at $1.
+  let (q, a, spread) = x
+  let b = a + spread * a / 50 / 1_000
+  let owed = pricing.required_payout(
+    q,
+    Rational(b, 1000),
+    1_000_000,
+    Rational(1, 1),
+    1_000_000,
+    config.discount_min_bps,
+  )
+  and {
+    // It passes exactly when it fits the window's allowance.
+    evac(evac_tx(q, owed, a, b, 1000, 1002)) == ( q <= 250_000_000 ),
+    // One base unit less is refused.
+    !evac(evac_tx(q, owed - 1, a, b, 1000, 1002)),
+    // The owner is never paid less than q × floor × (1 − discount_max).
+    owed * 1000 * 10_000 >= q * 97 * ( 10_000 - config.discount_max_bps ),
+  }
+}
+
 // ================================================================== Leaving a wallet
 // Threat: the owner removes Coral from a live wallet, and the open-keeper key,
 // still a member, passes the wallet's signature floor alone.

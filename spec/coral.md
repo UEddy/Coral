@@ -319,8 +319,10 @@ only has a `mint` handler, so nothing there can ever be spent.
    itself, and the protocol fee is paid by the keeper, never by the owner.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
-(128 tests, 6 of them property-based; with the pricing and feed-policy
-tests, 138 on-chain tests in all), plus thirteen refusals in the devnet
+(129 tests, 7 of them property-based, one of them over whole Evacuate
+transactions). Ten more, in `on-chain/validators/coral_guard.ak`, go through
+the compiled `coral_guard` handlers. With the pricing and feed-policy tests
+that makes 149 on-chain tests, plus thirteen refusals in the devnet
 end-to-end test.
 
 ## Threat model

@@ -988,3 +988,103 @@ footer ul {
     background-position: -100% 0;
   }
 }
+
+/* ---------------------------------------------------------------- hero steps */
+
+/* The four rules in one line each, so the order is clear before the detail. */
+.hero-steps {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  counter-reset: step;
+  max-width: 44rem;
+}
+
+.hero-steps li {
+  counter-increment: step;
+  border-top: 2px solid var(--ink);
+  padding-top: 0.5rem;
+  font-size: var(--s-1);
+  color: var(--depth);
+  line-height: 1.35;
+}
+
+.hero-steps li::before {
+  content: counter(step);
+  display: block;
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--water);
+}
+
+.hero-steps li:nth-child(3) {
+  border-top-color: var(--coral);
+}
+
+.hero-steps b {
+  display: block;
+  color: var(--ink);
+}
+
+@media (max-width: 40rem) {
+  .hero-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- run phases */
+
+.run-phase + .run-phase {
+  margin-top: 1rem;
+}
+
+.run-phase summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
+.run-phase summary span {
+  color: var(--depth);
+  font-size: var(--s-1);
+}
+
+.run-phase summary:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.run-phase summary {
+  list-style: none;
+}
+
+.run-phase summary::-webkit-details-marker {
+  display: none;
+}
+
+.run-phase summary::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(-45deg);
+  align-self: center;
+  transition: transform 0.15s ease;
+}
+
+.run-phase[open] summary::before {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-phase summary::before {
+    transition: none;
+  }
+}

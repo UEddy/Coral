@@ -9,6 +9,13 @@ import { WalletPanel } from "./WalletPanel";
 const RUN_AT = Date.UTC(2026, 11, 13, 4, 2);
 const RUN_LABEL = "13 Dec depeg";
 
+// The run had two phases: the depeg to $0.90, then the crash below the floor.
+const SPLIT = Math.max(1, PREPROD_RUN.findIndex((r) => r.step.startsWith("USDA crashes to $0.40")));
+const RUN_PHASES = [
+  { title: "A depeg to $0.90: an arm, three swaps, a disarm, a withdrawal", steps: PREPROD_RUN.slice(0, SPLIT) },
+  { title: "A crash below the floor: armed, sold nothing", steps: PREPROD_RUN.slice(SPLIT) },
+];
+
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +65,20 @@ export function App() {
                   Replay a real depeg
                 </a>
               </div>
+              <ol className="hero-steps" aria-label="How Coral acts">
+                <li>
+                  <b>Arm</b> when both sources are at or below your line
+                </li>
+                <li>
+                  <b>Wait</b> out the delay for newer readings
+                </li>
+                <li>
+                  <b>Swap out</b> in slices, never under your floor
+                </li>
+                <li>
+                  <b>Disarm</b> once the price is back
+                </li>
+              </ol>
             </section>
 
             <section className="gauges" aria-labelledby="board-title" aria-live="polite">
@@ -123,8 +144,7 @@ export function App() {
                 </p>
                 <p>
                   Trading fast is a risk of its own. In November 2025 one trade through a $1.9 million USDA pool lost more
-                  than $6 million to slippage. My replay shows the same effect: selling 1 million coins in one swap in a pool
-                  that size kept under half their value. Coral's slices kept over 70%.
+                  than $6 million to slippage.
                 </p>
                 <p>I found no automatic exit on chain, so Coral puts one inside the wallet.</p>
                 <p>
@@ -153,11 +173,16 @@ export function App() {
           <section className="block" id="run" aria-labelledby="run-title">
             <h2 id="run-title">A depeg, run on preprod</h2>
             <p className="lede">
-              On 13 December two feed keys, one per price source, took the demo USDA feeds to $0.90, back to $1, then down to $0.40, below the owner's floor. A keeper with its own key did the rest.
-              These are the transactions, in order. Each keeper and owner transaction passed the guard on chain.
+              On 13 December two feed keys, one per price source, moved the demo USDA feeds, and a keeper with its own key
+              did the rest. Each keeper and owner transaction passed the guard on chain.
             </p>
+            {RUN_PHASES.map((phase, i) => (
+              <details key={phase.title} className="run-phase" open={i === 0}>
+                <summary>
+                  <strong>{phase.title}</strong> <span>{phase.steps.length} steps</span>
+                </summary>
             <ol className="run">
-              {PREPROD_RUN.map((r) => (
+              {phase.steps.map((r) => (
                 <li key={r.tx} className={r.kind}>
                   <span className="who">{r.kind === "keeper" ? "Keeper" : r.kind === "owner" ? "Owner" : "Feeds"}</span>
                   <span className="what">
@@ -174,15 +199,15 @@ export function App() {
                 </li>
               ))}
             </ol>
+              </details>
+            ))}
           </section>
 
           <section className="block" id="replay" aria-labelledby="replay-title">
             <h2 id="replay-title">Five real depegs, replayed</h2>
             <p className="lede">
-              Each incident, hour by hour, under Coral's rules, sold into a pool the size of USDA's. Selling 100,000
-              coins in one swap there filled at $0.84 to $0.88. Coral sells in slices a keeper can resell, and ended ahead
-              of that sale in four of the five incidents (in two by waiting the dip out), and in all five at $1M. Switch to a deep market for the best
-              case for a stop-loss, or drag the line.
+              Each incident, hour by hour, under Coral's rules, sold into a pool the size of USDA's. Drag the line, pick an
+              incident, or switch to a deep market: the best case for a stop-loss.
             </p>
             <Replay />
           </section>

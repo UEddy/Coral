@@ -1,9 +1,10 @@
-import { deserializeDatum, serializeData } from "@meshsdk/core";
+import { deserializeDatum, mConStr0, mConStr1, serializeData } from "@meshsdk/core";
 import { walletDatumToData } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
 import { depositAllowList, r, walletDatum } from "./client.js";
 import {
+  addressToData,
   decodeGuardState,
   type GuardConfig,
   guardActionToData,
@@ -30,7 +31,7 @@ const asset = (policy: string, name: string): PricedAsset => ({
 
 const config = (watched: PricedAsset[], havens: PricedAsset[]): GuardConfig => ({
   owner: { kind: "key", hash: "00".repeat(28) },
-  harbor: { kind: "key", hash: "00".repeat(28) },
+  harbor: "addr_test1vqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqd9tg5t",
   watched,
   havens,
   armDelay: 0,
@@ -68,6 +69,14 @@ describe("Coral's data round-trips through CBOR", () => {
     const ev = roundTrip(guardActionToData({ kind: "evacuate", watchIx: 1, havenIx: 0, harborOutIx: 2 }));
     expect(tag(ev)).toBe(3);
     expect(ev.fields?.map((f) => Number(f.int))).toEqual([1, 0, 2]);
+  });
+
+  it("encodes the harbor as a full address, stake part included", () => {
+    const base = "addr_test1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygsvy259m";
+    expect(roundTrip(addressToData(base))).toEqual(
+      roundTrip(mConStr0([mConStr0(["00".repeat(28)]), mConStr0([mConStr0([mConStr0(["11".repeat(28)])])])])),
+    );
+    expect(roundTrip(addressToData(config([], []).harbor))).toEqual(roundTrip(mConStr0([mConStr0(["00".repeat(28)]), mConStr1([])])));
   });
 
   it("tags the harbor output with the wallet input it settles", () => {

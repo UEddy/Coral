@@ -15,6 +15,7 @@ import {
   mulR,
   observe,
   type Observation,
+  feedKey,
   preprodDeployment,
   type PricedAsset,
   type ProviderConfig,
@@ -44,7 +45,7 @@ export const deployment = preprodDeployment;
 /** The guard configuration the app reads prices with: the demo wallet's, or the demo default. */
 export function activeConfig(): GuardConfig | null {
   if (deployment.wallet) return deployment.wallet.config;
-  if (deployment.demo) return demoGuardConfig(deployment.demo, "00".repeat(28));
+  if (deployment.demo) return demoGuardConfig(deployment.demo, "00".repeat(28), "addr_test1vqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqd9tg5t");
   return null;
 }
 
@@ -72,9 +73,8 @@ export type Snapshot = {
 function sourcePrices(asset: PricedAsset, obs: Observation): [Rational, Rational] {
   const price = (i: 0 | 1) => {
     const s = asset.sources[i];
-    const unit = (f: { token: { policy: string; name: string } }) => f.token.policy + f.token.name;
-    const p = obs.get(unit(s.primary))!.reading.price;
-    return s.quote ? mulR(p, obs.get(unit(s.quote))!.reading.price) : p;
+    const p = obs.get(feedKey(s.primary))!.reading.price;
+    return s.quote ? mulR(p, obs.get(feedKey(s.quote))!.reading.price) : p;
   };
   return [price(0), price(1)];
 }

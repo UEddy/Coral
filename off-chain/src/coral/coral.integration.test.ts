@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { type BuiltTx, deserializeAddress, deserializeDatum, MeshWallet, YaciProvider } from "@meshsdk/core";
+import { type BuiltTx, deserializeAddress, deserializeDatum, MeshWallet, pubKeyAddress, serializeAddressObj, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { hasBundledBlueprint } from "../blueprint.js";
@@ -166,7 +166,7 @@ async function refused(p: Promise<unknown>, why: string, purpose: RegExp = /with
     step("the owner creates a guarded wallet");
     const config: GuardConfig = {
       owner: { kind: "key", hash: owner.keyHash },
-      harbor: { kind: "key", hash: owner.keyHash },
+      harbor: owner.address,
       watched: [demoPricedAsset(d, "USDA", r(97, 100)), demoPricedAsset(d, "DJED", r(97, 100))],
       havens: [demoPricedAsset(d, "USDM", r(99, 100))],
       armDelay: 10_000,
@@ -273,6 +273,13 @@ async function refused(p: Promise<unknown>, why: string, purpose: RegExp = /with
     await refused(evacuate({ ...(await keeperIn()), harborAddress: owner.address, fee: 0n }, 0, 0), "skip the protocol fee");
     // Paying the wrong harbor is refused.
     await refused(evacuate({ ...(await keeperIn()), harborAddress: keeper.address }, 0, 0), "pay the wrong harbor");
+    // Paying the owner's key under the keeper's stake key is refused: the harbor
+    // is matched in full, so a keeper cannot take the payout's staking rights.
+    const restaked = serializeAddressObj(
+      pubKeyAddress(deserializeAddress(owner.address).pubKeyHash, deserializeAddress(keeper.address).stakeCredentialHash),
+      0,
+    );
+    await refused(evacuate({ ...(await keeperIn()), harborAddress: restaked }, 0, 0), "pay the owner's key under another stake key");
 
     // ---- the evacuation: half the USDA (the window's allowance) for USDM
     step("the evacuation: half the USDA (the window's allowance) for USDM");

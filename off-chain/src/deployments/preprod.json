@@ -14,11 +14,11 @@
     "ownerKeyHash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190",
     "settingsSeed": {
       "outputIndex": 1,
-      "txHash": "196f10e8dbfc4ae388a4854510fdf77a3a401a6baa2f7e13b3d49af83efb5227"
+      "txHash": "558f926146b90522e2f0db9480266c615adb6d305b24701c8ccea84362d32e0f"
     },
     "walletSeed": {
-      "outputIndex": 2,
-      "txHash": "196f10e8dbfc4ae388a4854510fdf77a3a401a6baa2f7e13b3d49af83efb5227"
+      "outputIndex": 0,
+      "txHash": "4b31d9420fdb5b42a7c2594c5d76f52a86fd2a0ed411746c8223313b7faf6920"
     },
     "walletTokenName": "636f72616c",
     "applyDelay": 86400000,
@@ -27,10 +27,7 @@
         "kind": "key",
         "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
       },
-      "harbor": {
-        "kind": "key",
-        "hash": "541826a665e646f13a870613ad8f331328cad11862d1fc57e10d1190"
-      },
+      "harbor": "addr_test1qp2psf4xvhnyduf6surp8tv0xvfj3jk3rp3drlzhuyx3rypxh6w7evqjg28p420htmavzf4se4g3jv34d4v8rhczguws5lh4yq",
       "watched": [
         {
           "asset": {
@@ -215,17 +212,17 @@
     "refs": {
       "wallet": {
         "outputIndex": 1,
-        "txHash": "9e5dd2da0545d3388e154000be70a4ccd868924ecbaaee7a0d1d754bdb39cffe"
+        "txHash": "bc8c938d538a00a36a2b8aae25c263c19a01127657b87d7e92b71145e78958ed"
       },
       "guard": {
         "outputIndex": 0,
-        "txHash": "43faf14c8866944d13d1b6caf2619f0513e8de8b31dd5a4bfb87c54695da676c"
+        "txHash": "66bebf52cf810b6b8faba100d9c3305b7b03ab3ce5054cec76c0b4251f7056da"
       }
     },
     "deployed": {
-      "guardHash": "cd27ad680bc42fc60fc235be7238d09ccedfccda720b006551d0ddb5",
-      "walletHash": "672c4c68bffaf62f2d7f6daa804d5b37a0630a572af7c424d462566a",
-      "depositorHash": "90f0cfbad79a15b35510a58d7c6196d68252f1c95dff6540e91cd58b"
+      "guardHash": "c2114dc18634368305723bb727571c8bd70257297f967814df7c2ab8",
+      "walletHash": "d59c7c238f3cab39dc98f241359e2452db27292060d5279e2d7f35b2",
+      "depositorHash": "c581bf0c7d0f1b96b99f842ba389446b2e1cbeec2f66265100f079ae"
     }
   }
 }

@@ -42,9 +42,13 @@ demo-deploy: _install
 market usda djed usdm ada="0.45": _install
     npx tsx src/cli.ts market {{usda}} {{djed}} {{usdm}} {{ada}}
 
-# Operator: send demo coins (and 10 ADA) to an address.
-fund address usda="0" djed="0" usdm="0": _install
-    npx tsx src/cli.ts fund {{address}} {{usda}} {{djed}} {{usdm}}
+# Read the real Charli3 and Orcfax outputs on preprod, with whether the guard would arm on them
+oracles: _install
+    npx tsx src/cli.ts oracles
+
+# Operator: send demo coins and ADA (10 by default) to an address.
+fund address usda="0" djed="0" usdm="0" ada="10": _install
+    npx tsx src/cli.ts fund {{address}} {{usda}} {{djed}} {{usdm}} {{ada}}
 
 # Owner: create a guarded wallet and deposit USDA and DJED into it.
 wallet-create usda="0" djed="0": _install

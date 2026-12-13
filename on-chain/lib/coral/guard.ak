@@ -124,7 +124,7 @@ fn fee_paid(
 /// Neither payee is the wallet itself: a payout there would land back in the
 /// wallet (or be stranded at its address without the NFT).
 pub fn payees_valid(c: GuardConfig, wallet: Credential) -> Bool {
-  c.harbor != wallet && c.fee_to != wallet
+  c.harbor.payment_credential != wallet && c.fee_to != wallet
 }
 
 fn is_key(c: Credential) -> Bool {
@@ -160,10 +160,10 @@ pub fn config_valid(c: GuardConfig) -> Bool {
     c.fee_bps <= c.discount_min_bps,
     // Separate payees: one output must not count as both the harbor payout
     // and the fee.
-    c.fee_to != c.harbor,
+    c.fee_to != c.harbor.payment_credential,
     // Both payees are keys. A payout carries the wallet input as its inline
     // datum; a Plutus script expecting its own datum type could never spend it.
-    is_key(c.harbor),
+    is_key(c.harbor.payment_credential),
     is_key(c.fee_to),
     c.floor_bps >= min_floor_bps,
     c.floor_bps < pricing.bps_denominator,
@@ -482,7 +482,7 @@ pub fn validate(
         pricing.lte(price_floor(config, w), wlo),
         pricing.lte(h.threshold, hlo),
         filled * pricing.bps_denominator <= base * config.fill_bps,
-        harbor_out.address.payment_credential == config.harbor,
+        harbor_out.address == config.harbor,
         // Tagged with the wallet input, so one payout cannot satisfy two
         // evacuations in the same transaction.
         harbor_out.datum == InlineDatum(input.output_reference),

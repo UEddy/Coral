@@ -1,8 +1,9 @@
 //// Reading prices from oracle feed UTxOs supplied as reference inputs.
 ////
-//// A feed is authenticated by the token it carries (an oracle NFT): the
-//// datum of the reference input holding `feed.token` is decoded with the
-//// feed's layout. Two real layouts are supported: the Charli3 datum
+//// A feed is authenticated by the token it carries: a Charli3 oracle NFT, or
+//// the token Orcfax mints for each fact statement. The datum of a reference
+//// input holding `feed.token` (for Orcfax, the one naming the feed's id) is
+//// decoded with the feed's layout. Two real layouts are supported: the Charli3 datum
 //// standard and Orcfax CER fact statements.
 
 use aiken/builtin
@@ -106,17 +107,54 @@ fn pow10(n: Int) -> Int {
 
 // -------------------------------------------------------------- lookup
 
-/// The datum of the reference input that carries the feed's token. Fails if
-/// there is none, so a missing feed can never read as a price.
+/// The datum of the first reference input that carries the feed's token and
+/// holds a datum for this feed. Fails if there is none, so a missing feed can
+/// never read as a price.
+///
+/// A Charli3 feed is an NFT: one UTxO carries it. Orcfax marks each fact
+/// statement with one shared token (the fact-statement policy, empty name), so
+/// facts for several feeds, and several facts for one feed, can sit in the
+/// reference inputs together; the statement's feed id picks the feed. Among
+/// facts for the same feed, the builder chooses by which ones it carries (the
+/// ledger sorts reference inputs), and the freshness rules bound that choice
+/// (see `spec/coral.md`).
 pub fn feed_datum(self: Transaction, feed: Feed) -> Data {
-  expect Some(input) = list.find(
-    self.reference_inputs,
-    fn(i: Input) {
-      assets.quantity_of(i.output.value, feed.token.policy, feed.token.name) > 0
-    },
-  )
-  expect InlineDatum(datum) = input.output.datum
+  expect Some(datum) = first_feed_datum(self.reference_inputs, feed)
   datum
+}
+
+fn first_feed_datum(inputs: List<Input>, feed: Feed) -> Option<Data> {
+  when inputs is {
+    [] -> None
+    [i, ..rest] ->
+      if assets.quantity_of(i.output.value, feed.token.policy, feed.token.name) > 0 {
+        when i.output.datum is {
+          InlineDatum(d) ->
+            if names_feed(d, feed) {
+              Some(d)
+            } else {
+              first_feed_datum(rest, feed)
+            }
+          _ -> first_feed_datum(rest, feed)
+        }
+      } else {
+        first_feed_datum(rest, feed)
+      }
+  }
+}
+
+/// Whether a datum carrying the feed's token belongs to this feed: an Orcfax
+/// fact must name the feed's id; a Charli3 NFT carries one feed only.
+fn names_feed(datum: Data, feed: Feed) -> Bool {
+  when feed.layout is {
+    Charli3 { .. } -> True
+    Orcfax { feed_id } ->
+      if datum is d: OrcfaxDatum {
+        d.statement.feed_id == feed_id
+      } else {
+        False
+      }
+  }
 }
 
 pub fn read_feed(self: Transaction, feed: Feed) -> Reading {

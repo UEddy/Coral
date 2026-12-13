@@ -197,10 +197,10 @@ export function demoPricedAsset(d: DemoDeployment, coin: DemoCoin, threshold: Ra
  * the haven (healthy at $0.99 or more), 2 min arm delay, half the balance per
  * 10 min window, a 0.5% to 3% discount over 30 min. See spec/coral.md.
  */
-export function demoGuardConfig(d: DemoDeployment, ownerKeyHash: string): GuardConfig {
+export function demoGuardConfig(d: DemoDeployment, ownerKeyHash: string, harborAddress: string): GuardConfig {
   return {
     owner: { kind: "key", hash: ownerKeyHash },
-    harbor: { kind: "key", hash: ownerKeyHash },
+    harbor: harborAddress,
     watched: [demoPricedAsset(d, "USDA", r(97, 100)), demoPricedAsset(d, "DJED", r(97, 100))],
     havens: [demoPricedAsset(d, "USDM", r(99, 100))],
     armDelay: 120_000,
@@ -382,7 +382,7 @@ export type GuardedWalletSpec = {
   config: GuardConfig;
   /** Where the wallet and guard reference scripts are parked. */
   vaultAddress: string;
-  /** An address whose payment credential is the guard's harbor: where keepers pay. */
+  /** The guard's harbor address (`config.harbor`): where keepers pay. */
   harborAddress: string;
   /**
    * Reference scripts: the wallet's from the setup transaction, the guard's
@@ -468,15 +468,15 @@ export const vaultAddressFor = (operatorKeyHash: string, networkId: 0 | 1) =>
 export async function setupGuardedWallet(
   ctx: CoralContext,
   owner: CoralWallet,
-  p: { config: GuardConfig; vaultAddress: string; applyDelay?: number; harborAddress?: string },
+  p: { config: GuardConfig; vaultAddress: string; applyDelay?: number },
 ): Promise<{ spec: GuardedWalletSpec; built: BuiltTx }> {
   const ownerAddress = await owner.getChangeAddress();
   const ownerKeyHash = deserializeAddress(ownerAddress).pubKeyHash;
-  const harborAddress = p.harborAddress ?? ownerAddress;
-  const harbor = deserializeAddress(harborAddress);
-  if ((harbor.pubKeyHash || harbor.scriptHash) !== p.config.harbor.hash) {
-    throw new Error("the harbor address does not pay to the guard's harbor credential");
-  }
+  const harborAddress = p.config.harbor;
+  const h = deserializeAddress(harborAddress);
+  const harborCredential = h.pubKeyHash
+    ? ({ kind: "key", hash: h.pubKeyHash } as const)
+    : ({ kind: "script", hash: h.scriptHash } as const);
   const lovelaceOf = (u: UTxO) => BigInt(u.output.amount.find((x) => x.unit === "lovelace")?.quantity ?? "0");
   // Seeds are spent (settings now, wallet in step 2), so any UTxO will do;
   // the wallet seed is the smallest of at least 2 ADA, kept out of step 1.
@@ -498,7 +498,7 @@ export async function setupGuardedWallet(
     harborAddress,
   };
   const s = guardedWalletScripts(spec);
-  for (const [name, c] of [["harbor", p.config.harbor], ["fee recipient", p.config.feeTo]] as const) {
+  for (const [name, c] of [["harbor", harborCredential], ["fee recipient", p.config.feeTo]] as const) {
     if (c.kind === "script" && c.hash === s.walletHash) throw new Error(`the ${name} may not be the wallet itself`);
     // A payout carries the wallet input as its datum; a script expecting its own datum could never spend it.
     if (c.kind === "script") throw new Error(`the ${name} must be a key address, not a script`);
@@ -513,7 +513,7 @@ export async function setupGuardedWallet(
   if (p.config.floorBps < MIN_FLOOR_BPS || p.config.floorBps >= 10_000) {
     throw new Error("the price floor must be from 10% of the line to just under it (1000 to 9999 bps)");
   }
-  if (p.config.feeTo.kind === p.config.harbor.kind && p.config.feeTo.hash === p.config.harbor.hash) {
+  if (p.config.feeTo.kind === harborCredential.kind && p.config.feeTo.hash === harborCredential.hash) {
     throw new Error("the fee recipient must differ from the harbor");
   }
   const parts: PartEntry[] = [
@@ -540,9 +540,10 @@ const notSeed = (spec: GuardedWalletSpec) => (u: { txHash: string; outputIndex: 
 /**
  * Step 3 (owner-paid), after the mint: park the guard script as a reference
  * script for the keepers' transactions. Publishing it only now keeps the
- * guard's hash unknown until its stake credential is registered, so nobody
- * can register that credential first (with a legacy certificate, which runs
- * no script) and make the mint fail.
+ * guard's parameters off chain until its stake credential is registered.
+ * They are not secret (anyone who guesses them can compute the hash and
+ * register that credential first with a legacy certificate, which runs no
+ * script), but a front-run costs only a new setup with one parameter changed.
  */
 export async function publishGuardScript(
   ctx: CoralContext,
@@ -743,6 +744,12 @@ export function addAssets(base: Asset[], extra: Asset[]): Asset[] {
 
 // ------------------------------------------------------------ observing prices
 
+/**
+ * A feed's identity: its token, plus the feed id for Orcfax, whose facts for
+ * several feeds share one token.
+ */
+export const feedKey = (f: Feed) => unitOf(f.token) + (f.layout.kind === "orcfax" ? `|${f.layout.feedId}` : "");
+
 /** The feeds a guard reads, deduplicated. */
 export function configFeeds(config: GuardConfig): Feed[] {
   const all = [...config.watched, ...config.havens].flatMap((a) =>
@@ -750,28 +757,49 @@ export function configFeeds(config: GuardConfig): Feed[] {
   );
   const seen = new Set<string>();
   return all.filter((f) => {
-    const k = unitOf(f.token);
+    const k = feedKey(f);
     return seen.has(k) ? false : (seen.add(k), true);
   });
 }
 
-/** Feed UTxOs located by token, with their decoded readings. */
+/**
+ * The UTxO a transaction should carry for a feed: of those holding the feed's
+ * token whose datum names the feed (an Orcfax fact names its feed id), the
+ * newest. The guard reads the first reference input that holds the token and
+ * names the feed, so carrying just this one leaves it no other choice.
+ */
+export function pickFeed(feedUtxos: UTxO[], f: Feed): { utxo: UTxO; reading: Reading } | undefined {
+  const unit = unitOf(f.token);
+  let best: { utxo: UTxO; reading: Reading } | undefined;
+  for (const utxo of feedUtxos) {
+    if (!utxo.output.plutusData || !utxo.output.amount.some((a) => a.unit === unit)) continue;
+    let reading: Reading;
+    try {
+      reading = decodeFeed(deserializeDatum<PlutusJson>(utxo.output.plutusData), f.layout);
+    } catch {
+      continue;
+    }
+    if (!best || reading.created > best.reading.created) best = { utxo, reading };
+  }
+  return best;
+}
+
+/** Feed UTxOs, by `feedKey`, with their decoded readings. */
 export type Observation = Map<string, { utxo: UTxO; reading: Reading }>;
 
 export function observe(config: GuardConfig, feedUtxos: UTxO[]): Observation {
   const obs: Observation = new Map();
   for (const f of configFeeds(config)) {
-    const unit = unitOf(f.token);
-    const utxo = feedUtxos.find((u) => u.output.amount.some((a) => a.unit === unit));
-    if (!utxo?.output.plutusData) throw new Error(`no datum found for feed ${unit}`);
-    obs.set(unit, { utxo, reading: decodeFeed(deserializeDatum<PlutusJson>(utxo.output.plutusData), f.layout) });
+    const picked = pickFeed(feedUtxos, f);
+    if (!picked) throw new Error(`no datum found for feed ${feedKey(f)}`);
+    obs.set(feedKey(f), picked);
   }
   return obs;
 }
 
 function assetReadings(asset: PricedAsset, obs: Observation): [Reading[], Reading[]] {
   return asset.sources.map((s) =>
-    (s.quote ? [s.primary, s.quote] : [s.primary]).map((f) => obs.get(unitOf(f.token))!.reading),
+    (s.quote ? [s.primary, s.quote] : [s.primary]).map((f) => obs.get(feedKey(f))!.reading),
   ) as [Reading[], Reading[]];
 }
 

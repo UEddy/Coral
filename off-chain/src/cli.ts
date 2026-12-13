@@ -3,11 +3,12 @@
 // deployments/<network>.json.
 //
 //   status                         wallet, deployment, prices and guard state
+//   oracles                        read the real Charli3 and Orcfax outputs on preprod, with the guard's verdict
 //   addresses [network]            deployed script hashes, policy IDs and addresses (Markdown)
 //   demo-deploy                    mint the test coins and create the demo feeds (operator)
 //   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds this key holds (each feed key)
 //   feeds-split <address> <usda> <djed> <usdm>  move the Orcfax-style feeds to a second key (operator)
-//   fund <address> <usda> <djed> <usdm> send demo coins (operator)
+//   fund <address> <usda> <djed> <usdm> [ada]  send demo coins and ADA, 10 by default (operator)
 //   wallet-create <usda> <djed>    create a guarded wallet and deposit (owner)
 //   keeper [--loop]                run the keeper once, or once per 20 s
 //   withdraw <USDA|DJED|USDM> <amount>  owner withdrawal
@@ -18,6 +19,7 @@ import { deserializeAddress, serializeRewardAddress } from "@meshsdk/core";
 import { hasBundledBlueprint } from "./blueprint.js";
 import { chainTime, waitForTx } from "./chain.js";
 import {
+  evacuationFeedAge,
   CALM_MARKET,
   DEMO_COINS,
   DEMO_SCALE,
@@ -52,6 +54,7 @@ import type { GuardConfig, Rational } from "./coral/data.js";
 import { act, decide } from "./coral/keeper.js";
 import { demoGuardConfig } from "./coral/client.js";
 import { toNumber } from "./coral/pricing.js";
+import { armVerdict, readPreprodOracles } from "./coral/oracles.js";
 import { connect, loadDeployment, loadEnv, saveDeployment, topupOnDevnet } from "./node.js";
 
 const [, , command = "status", ...args] = process.argv;
@@ -154,13 +157,30 @@ async function main() {
   };
 
   switch (command) {
+    case "oracles": {
+      // The real Charli3 and Orcfax outputs on preprod, read the way the guard
+      // reads a feed, with whether the guard would arm on them.
+      const now = await chainTime(provider);
+      const maxAge = dep.wallet ? evacuationFeedAge(dep.wallet.config) : 600_000;
+      const report = await readPreprodOracles((a) => provider.fetchAddressUTxOs(a));
+      for (const r of report.readings) {
+        console.log(
+          `  ${r.source} ${r.feed}: $${toNumber(r.reading.price).toFixed(6)} · ${new Date(r.reading.created).toISOString()} · ` +
+            `${armVerdict(r.reading, now, maxAge)} · ${r.utxo}`,
+        );
+      }
+      if (report.orcfaxFsPolicy) console.log(`  Orcfax fact-statement policy (from the pointer): ${report.orcfaxFsPolicy}`);
+      for (const n of report.notes) console.log(`  ${n}`);
+      return;
+    }
+
     case "status": {
       const utxos = await provider.fetchAddressUTxOs(address);
       const lovelace = utxos.reduce((n, u) => n + BigInt(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? 0), 0n);
       console.log(`Key hash ${keyHash} · ${fmt(lovelace)} ADA in ${utxos.length} UTxOs`);
       if (dep.demo) {
         const feeds = Object.values(await fetchDemoFeeds(ctx, dep.demo));
-        const cfg = dep.wallet?.config ?? demoGuardConfig(dep.demo, keyHash);
+        const cfg = dep.wallet?.config ?? demoGuardConfig(dep.demo, keyHash, address);
         const obs = observe(cfg, feeds);
         const now = await chainTime(provider);
         for (const a of [...cfg.watched, ...cfg.havens]) {
@@ -237,9 +257,9 @@ async function main() {
     case "fund": {
       const d = needDemo();
       const [to, ...qs] = args;
-      if (!to) throw new Error("usage: fund <address> <usda> <djed> <usdm>");
+      if (!to) throw new Error("usage: fund <address> <usda> <djed> <usdm> [ada, default 10]");
       const value = [
-        { unit: "lovelace", quantity: "10000000" },
+        { unit: "lovelace", quantity: amount(qs[3] ?? "10").toString() },
         ...DEMO_COINS.map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(qs[i] ?? "0").toString() })),
       ].filter((a) => a.quantity !== "0");
       await submit(await sendCoins(ctx, wallet, to, value), "fund");
@@ -269,7 +289,7 @@ async function main() {
         console.log(`Guarded wallet ${guardedWalletScripts(spec).walletAddress}`);
         return;
       }
-      const config = demoGuardConfig(d, keyHash);
+      const config = demoGuardConfig(d, keyHash, address);
       const setup = await setupGuardedWallet(ctx, wallet, { config, vaultAddress: vaultAddressFor(d.operatorKeyHash, env.networkId) });
       const h1 = await submit(setup.built, "settings + wallet script");
       let spec: GuardedWalletSpec = {

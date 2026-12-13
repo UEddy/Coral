@@ -73,6 +73,10 @@ describe("the built web app", () => {
     // The board switches between the recorded depeg and the live feeds.
     await page.getByRole("group", { name: "Which prices to show" }).getByRole("button", { name: "Live" }).click();
     await expect(page.locator("#board-title").innerText()).resolves.toMatch(/Demo feeds on preprod/);
+    // The real-oracle panel says so when the provider does not answer.
+    const panel = page.locator(".real-oracles");
+    await expect(panel.getByRole("heading").innerText()).resolves.toMatch(/real oracles on preprod/);
+    await panel.getByText(/did not answer/).waitFor();
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

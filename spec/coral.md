@@ -23,7 +23,7 @@ Off-chain mirror: `off-chain/src/coral/*.ts`.
 | Owner | the owner credential (a key, or a script authorized the library's way) | anything: `OwnerAction` passes whatever the wallet spends, as long as the guard's state stays well formed |
 | Keeper | any wallet, plus the published open-keeper key | arm, disarm and evacuate, only on the terms below |
 | Oracle operators | the feed NFTs | publish prices (Charli3 and Orcfax layouts) |
-| Harbor | the harbor credential, a key (normally the owner's) | receives the haven coin |
+| Harbor | the harbor address, whose payment part is a key (normally the owner's address) | receives the haven coin |
 | Fee recipient | the `fee_to` credential, a key (the operator's, in the demo) | receives the protocol fee |
 
 ## Assets
@@ -97,7 +97,7 @@ Coral needs exactly these things from the wallet:
 | Field | Meaning | Demo |
 |---|---|---|
 | `owner` | credential that may do anything | owner key |
-| `harbor` | payment key hash the harbor output must pay (a key, never a script) | owner key |
+| `harbor` | address the harbor output must pay, matched in full (payment and stake parts); its payment part is a key, never a script | owner's address |
 | `watched` | `List<PricedAsset>`: asset, `scale` (10^decimals), two `PriceSource`s, `threshold` (USD) | USDA, DJED at $0.97 |
 | `havens` | `List<PricedAsset>`: same shape; `threshold` is the line below which a haven is unhealthy | USDM at $0.99 |
 | `arm_delay` | ms from the arm to the first possible evacuation | 120 s (CLI), 10 s (test) |
@@ -128,6 +128,24 @@ ADA/USD feed (Orcfax publishes CER pairs against ADA).
   `Constr 0 [ Constr 0 [feed_id, created_ms, Constr 0 [num, denom]], context ]`.
   The feed id must match and `denom > 0`. A test decodes a real Orcfax datum
   copied from Orcfax's documentation.
+
+**Finding a feed.** The guard reads the first reference input that carries
+the feed's token and holds a datum for this feed. A Charli3 feed is an NFT,
+so one UTxO carries it. Orcfax marks all its fact statements with one token
+(on preprod: the fact-statement policy `fa0f8722…05f7`, empty name), so facts
+for several feeds, and several facts for one feed, can sit in the reference
+inputs together: a fact counts only if its statement names the feed id. Among
+facts for the same feed, the builder chooses by which ones it carries (the
+ledger sorts reference inputs); the freshness rules below bound that choice.
+The off-chain `pickFeed` carries the newest. Tests in `guard.test.ak` use
+three real facts from the Orcfax preprod fact-statement address (April 2026):
+two for `CER/LQ-ADA/3` and one for `CER/ADA-USD/3`, all under the shared
+token. The guard reads the ADA/USD fact behind the other two, prices a coin
+from two facts under one token, and fails when no fact names the feed.
+
+The guard does not check Orcfax's fact-statement pointer (FSP) itself: the
+owner puts the fact-statement policy in the config, so a later Orcfax policy
+needs a new config.
 
 A reading is **fresh** at the transaction's upper validity bound `u` when
 `created ≤ u ≤ created + max_feed_age` and, for Charli3, `u ≤ expiry`.
@@ -160,9 +178,9 @@ One forged, stale or lagging source can therefore neither arm nor evacuate.
 
 `config_valid` (checked at registration) also requires the two sources of an
 asset to be independent: no feed token, primary or quote, may appear in both.
-A shared ADA/USD quote, for example, would let one feed move both prices. A coin may appear only once across `watched` and `havens`, and none may be
+A shared ADA/USD quote, for example, would let one feed move both prices. Since all Orcfax facts share one token, a coin cannot take both sources from Orcfax: the check refuses it, as it should, since one network would then move both. A coin may appear only once across `watched` and `havens`, and none may be
 ADA: the wallet's own ADA pays its minimum-UTxO, so a swap or payout in ADA
-would compete with it. Both `harbor` and `fee_to` must be keys. Each payout
+would compete with it. The harbor's payment part and `fee_to` must be keys. Each payout
 carries the wallet input as its inline datum, and a Plutus script expecting
 its own datum type could never spend it.
 
@@ -226,13 +244,14 @@ expiry is re-armed, which restarts the delay and the auction.
    with `owed > 0` and `hp = min(hlo, 1)`. The impaired coin is priced at its
    higher source and the haven at its lower one, never above $1, so rounding,
    disagreement and an inflated haven price all favour the owner.
-6. **Harbor.** Output `harbor_out_ix` pays the `harbor` payment credential.
+6. **Harbor.** Output `harbor_out_ix` pays exactly the `harbor` address,
+   payment and stake parts.
    It holds at least `owed` of the haven coin, and its inline datum is the
    wallet input's `OutputReference`. The datum tag stops one payout from
    being counted for two wallets in one transaction.
 7. **Protocol fee.** With `fee = ceil(owed × fee_bps / 10000) > 0`, some
    output pays the `fee_to` payment credential at least `fee` of the haven
-   coin, with the same inline datum tag. `fee_to` must differ from `harbor`,
+   coin, with the same inline datum tag. `fee_to` must differ from the harbor's payment part,
    so one output cannot count as both.
 8. The entry becomes `{armed_at, window_start, window_base, filled}` as
    computed above.
@@ -294,19 +313,19 @@ only has a `mint` handler, so nothing there can ever be spent.
 7. Coral cannot be removed from a live wallet; its credential unregisters
    only when the wallet NFT burns in the same transaction.
 8. A deposit brings in only ADA and the watched coins.
-9. The harbor and the fee recipient are keys, neither is the wallet
+9. The harbor's payment part and the fee recipient are keys, neither is the wallet
    itself, and the protocol fee is paid by the keeper, never by the owner.
 
 Each invariant has named negative tests in `on-chain/lib/coral/guard.test.ak`
-(121 tests, 6 of them property-based; with the pricing and feed-policy
-tests, 131 on-chain tests in all), plus twelve refusals in the devnet
+(128 tests, 6 of them property-based; with the pricing and feed-policy
+tests, 138 on-chain tests in all), plus thirteen refusals in the devnet
 end-to-end test.
 
 ## Threat model
 
 | Threat | Mitigation | Residual |
 |---|---|---|
-| A forged or compromised feed | a coin's two sources, which share no feed with each other, must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo, never under 10% of the line), one window's share at a time; the demo's two sources answer to two keys, both held by one person |
+| A forged or compromised feed | a coin's two sources, which share no feed token with each other, must agree and both show impairment | both sources compromised at once can sell down to the owner's floor (half the line in the demo, never under 10% of the line), one window's share at a time: at the demo's 50% per 10-minute window that is about 98% of the balance in an hour, at the floor price less the discount; the demo's two sources answer to two keys, both held by one person (and both sit in one CI workflow's secrets) |
 | Both sources report a collapse that is false, or real but past saving | below `floor_bps` of the line on either source, no swap: the owner decides | between the floor and the line, Coral sells as configured |
 | Two haven sources report the haven far above $1, shrinking the payout while the watched coin stays above the floor | the haven is priced at `min(hlo, 1)`: a reading above the peg buys the keeper nothing | colluding haven sources can still call an unhealthy haven healthy |
 | A keeper splits a swap into dust so the protocol fee rounds to 0 | the fee rounds up, so a swap with `fee_bps > 0` pays at least one unit | none found |
@@ -319,7 +338,7 @@ end-to-end test.
 | ADA configured as a watched coin or a haven, so swaps compete with the wallet's minimum-UTxO | `config_valid` refuses an empty policy id, and the off-chain setup refuses it first | none found |
 | A script harbor or fee recipient that cannot spend an output carrying the wallet-input datum, stranding payouts | `config_valid` requires both to be keys | none found |
 | A Charli3 datum without the precision key read as whole units, pricing a coin a million times too high | precision defaults to 6, matching the Charli3 ADA/USD feed on preprod; a test decodes a real preprod datum | a feed that omits key 3 with another precision |
-| A keeper counts one output as both the payout and the fee | `config_valid` requires `fee_to ≠ harbor`; both outputs carry the wallet input tag | none found |
+| A keeper counts one output as both the payout and the fee | `config_valid` requires `fee_to` to differ from the harbor's payment part; both outputs carry the wallet input tag | none found |
 | A keeper backdates the arm, or claims a later discount | `armed_at = upper`; discount computed from `lower` | none found |
 | A keeper drains the wallet | rate limit per window; only the impaired coin; payment enforced | a full drain at fair price over several windows during a true depeg is the intended behaviour |
 | A keeper picks validity ranges so two windows fit in one `fill_window` | a new window opens at `upper` and is tested against `lower` | none found |
@@ -328,12 +347,12 @@ end-to-end test.
 | A griefer stops the clock during a slide with an old reading from before the dip (a feed that keeps several readings, as Orcfax publishes facts), restarting the arm delay and the auction | `Disarm` needs readings made after the arm; `Arm` needs readings no older than one `fill_window` | none found |
 | The owner sets no floor, so two colluding sources at a price near zero sell the balance for almost nothing | `config_valid` requires `floor_bps ≥ 1000` (10% of the line) | between the floor and the line, two colluding sources can still sell at their price |
 | The admin removes Coral from a live wallet, leaving the open key as a member | `publish` refuses `UnregisterCredential` unless the wallet NFT burns, even with a re-registration in the same transaction | the owner can still change the Settings members (see below) |
-| A watcher registers the guard's stake credential first (a legacy certificate runs no script), so the mint's registration fails | the guard script appears on chain first in the mint itself; before that its hash depends on parameters that are not public | the deposit allow-list's hash can be guessed from the wallet and the watched coins; a front-run costs the attacker a 2 ADA deposit and the owner a new setup |
+| A watcher registers the guard's stake credential first (a legacy certificate runs no script), so the mint's registration fails | the guard's parameters (wallet, owner, harbor, feeds, thresholds) appear on chain first in the mint itself | the parameters are not secret: anyone who guesses them (the demo defaults, say) can compute the hash, and the deposit allow-list's hash follows from the wallet and the watched coins; a front-run costs the attacker a 2 ADA deposit and the owner a new setup with one parameter changed |
 | The deployed scripts drift from the code (built from a stale blueprint) | `deployments/preprod.json` records the deployed hashes; a test fails when a fresh build differs, and the CLI refuses to act | none found |
 | A stranger deposits junk tokens until `Arm` fails the minimum-UTxO rule | the deposit allow-list admits only ADA and the watched coins | a large deposit of a watched coin raises the next window's allowance |
 | A stream of small deposits contends for the wallet UTxO and delays keepers | none on chain; a keeper retries on the new UTxO | a delay, not a loss; the attacker pays a fee per deposit |
-| A feed is matched by its NFT only | each feed is an NFT minted once by a seed-gated policy, so one token means one UTxO | real Orcfax publishes several fact UTxOs per feed; production needs a policy plus a datum check for the newest |
-| The harbor is matched by payment credential only | the owner's key controls the harbor's payment part | a staking part chosen by the keeper delegates the payout's stake, not its spending |
+| A keeper carries an Orcfax fact for another feed under the shared token, or an older fact for the right feed | a fact counts only if its statement names the feed id; any fact used must be fresh (one window for arms and swaps) | among fresh facts for one feed, the keeper picks; the gap is at most one window of price movement |
+| A keeper pays the harbor's payment key under its own stake key, taking the payout's staking rights | the harbor output must match the whole `harbor` address, stake part included | none found |
 | A keeper pays one harbor output for two wallets | harbor datum = this wallet's input reference | none found |
 | A haven depegs too | haven must be healthy on both sources at evacuation | systemic depeg of all havens |
 | No keeper shows up (no liquidity) | discount rises to `discount_max_bps`; anyone can run the bot | a stall, not a loss |

@@ -8,6 +8,7 @@ use aiken/fuzz
 use aiken/interval
 use cardano/address.{
   Script, VerificationKey, from_script, from_verification_key,
+  with_delegation_key,
 }
 use cardano/assets.{Assets}
 use cardano/certificate.{RegisterCredential, UnregisterCredential}
@@ -102,7 +103,7 @@ fn watched(asset: AssetId, prefix: ByteArray, feed_id: ByteArray) -> PricedAsset
 const config =
   GuardConfig {
     owner: VerificationKey(owner_key),
-    harbor: VerificationKey(harbor_key),
+    harbor: from_verification_key(harbor_key),
     watched: [
       watched(usda, "USDA", "CER/USDA-USD/3"),
       watched(djed, "DJED", "CER/DJED-USD/3"),
@@ -877,6 +878,28 @@ test evacuate_rejects_wrong_harbor() {
           evac_next(100_000_000, now, 1_000_000_000),
         ),
         thief,
+      ],
+    },
+  )
+}
+
+// Threat: the keeper pays the owner's key but picks its own stake credential,
+// so the payout's ADA is delegated where the keeper likes.
+test evacuate_rejects_a_harbor_with_another_stake_credential() {
+  let restaked = Output {
+    ..harbor_out(owed_at_start),
+    address: from_verification_key(harbor_key)
+      |> with_delegation_key(keeper_key),
+  }
+  !evac(
+    Transaction {
+      ..evac_tx(100_000_000, owed_at_start, 940, 950, 1000, 1002),
+      outputs: [
+        wallet_out(
+          evac_after(100_000_000),
+          evac_next(100_000_000, now, 1_000_000_000),
+        ),
+        restaked,
       ],
     },
   )
@@ -1828,7 +1851,7 @@ test payees_may_be_keys() {
 
 test harbor_rejects_the_wallet_itself() {
   !guard.payees_valid(
-    GuardConfig { ..config, harbor: Script(wallet_policy) },
+    GuardConfig { ..config, harbor: from_script(wallet_policy) },
     Script(wallet_policy),
   )
 }
@@ -1921,7 +1944,9 @@ test config_rejects_a_negative_fee() {
 
 test config_rejects_the_harbor_as_fee_recipient() {
   // One output would then count as both the payout and the fee.
-  !guard.config_valid(GuardConfig { ..config, fee_to: config.harbor })
+  !guard.config_valid(
+    GuardConfig { ..config, fee_to: config.harbor.payment_credential },
+  )
 }
 
 test prop_fee_never_exceeds_the_keeper_discount(
@@ -1954,6 +1979,137 @@ test charli3_decodes_the_preprod_ada_usd_feed_datum() {
   }
 }
 
+// ================================================================== Real Orcfax facts
+
+// Orcfax preprod (docs.orcfax.io/deployments): all facts carry one token, the
+// fact-statement policy with an empty name, so several feeds, and several
+// facts for one feed, share it. These three facts sat at the fact-statement
+// address together in April 2026.
+const orcfax_fs_policy =
+  #"fa0f8722df2372ccbb3649a23e3c541ad7e4f8218b3500d0c0b505f7"
+
+const orcfax_ada_usd =
+  #"d8799fd8799f4d4345522f4144412d5553442f331b0000019dbbb5c60cd8799f1a000789e11a001e8480ffffd8799f581ca18585c95cd65367d4d0351e8efaee0b73c10259ac564a75c0e76de5ffff"
+
+const orcfax_lq_ada_newer =
+  #"d8799fd8799f4c4345522f4c512d4144412f331b0000019dbbfbb64cd8799f1b00000001db38bfb91b00000002540be400ffffd8799f581ca18585c95cd65367d4d0351e8efaee0b73c10259ac564a75c0e76de5ffff"
+
+const orcfax_lq_ada_older =
+  #"d8799fd8799f4c4345522f4c512d4144412f331b0000019dbbe47cf3d8799f1b00000001db38bfb91b00000002540be400ffffd8799f581ca18585c95cd65367d4d0351e8efaee0b73c10259ac564a75c0e76de5ffff"
+
+fn orcfax_feed(feed_id: ByteArray) -> Feed {
+  Feed {
+    token: AssetId { policy: orcfax_fs_policy, name: #"" },
+    layout: Orcfax { feed_id },
+  }
+}
+
+fn fact_input(ix: Int, bytes: ByteArray) -> Input {
+  expect Some(datum) = cbor.deserialise(bytes)
+  Input {
+    output_reference: OutputReference {
+      transaction_id: other_tx_id,
+      output_index: ix,
+    },
+    output: Output {
+      address: from_script(
+        #"fa0f8722df2372ccbb3649a23e3c541ad7e4f8218b3500d0c0b505f7",
+      ),
+      value: assets.merge(
+        assets.from_lovelace(2_000_000),
+        assets.from_asset(orcfax_fs_policy, #"", 1),
+      ),
+      datum: InlineDatum(datum),
+      reference_script: None,
+    },
+  }
+}
+
+fn with_facts(inputs: List<Input>) -> Transaction {
+  Transaction { ..placeholder, reference_inputs: inputs }
+}
+
+const all_facts =
+  [
+    fact_input(0, orcfax_lq_ada_newer),
+    fact_input(1, orcfax_lq_ada_older),
+    fact_input(2, orcfax_ada_usd),
+  ]
+
+test orcfax_decodes_the_preprod_ada_usd_fact() {
+  expect Some(datum) = cbor.deserialise(orcfax_ada_usd)
+  let reading = oracle.decode_orcfax(datum, "CER/ADA-USD/3")
+  and {
+    reading.price == Rational(494049, 2_000_000),
+    reading.created == 1776970745356,
+    reading.expiry == None,
+  }
+}
+
+test orcfax_lookup_skips_facts_for_other_feeds_under_the_shared_token() {
+  // Two LQ-ADA facts come first; the guard still reads the ADA-USD fact.
+  let reading = oracle.read_feed(
+    with_facts(all_facts),
+    orcfax_feed("CER/ADA-USD/3"),
+  )
+  reading.price == Rational(494049, 2_000_000)
+}
+
+test orcfax_lookup_takes_the_first_fact_naming_the_feed() {
+  // Two facts for one feed: the builder's order picks, and freshness bounds
+  // the choice. Here the newer one comes first.
+  let reading = oracle.read_feed(
+    with_facts(all_facts),
+    orcfax_feed("CER/LQ-ADA/3"),
+  )
+  and {
+    reading.price == Rational(7972896697, 10_000_000_000),
+    reading.created == 1776975328844,
+  }
+}
+
+test orcfax_lookup_fails_when_no_fact_names_the_feed() fail {
+  let reading = oracle.read_feed(
+    with_facts(all_facts),
+    orcfax_feed("CER/DJED-USD/3"),
+  )
+  reading.created > 0
+}
+
+test orcfax_composite_price_from_two_facts_under_one_token() {
+  // A coin priced in ADA times ADA in USD, both read from real facts that
+  // share the fact-statement token.
+  let source = PriceSource {
+    primary: orcfax_feed("CER/LQ-ADA/3"),
+    quote: Some(orcfax_feed("CER/ADA-USD/3")),
+  }
+  let upper = 1776975328844 + minute
+  let p = oracle.source_price(
+    with_facts(all_facts),
+    source,
+    upper,
+    2 * hour,
+    -1,
+  )
+  p == pricing.mul(
+    Rational(7972896697, 10_000_000_000),
+    Rational(494049, 2_000_000),
+  )
+}
+
+test orcfax_fact_older_than_the_limit_cannot_price() fail {
+  // The ADA-USD fact is 1h16m older than the LQ-ADA one, so under a one-hour
+  // limit no order of reference inputs makes this source price.
+  let source = PriceSource {
+    primary: orcfax_feed("CER/LQ-ADA/3"),
+    quote: Some(orcfax_feed("CER/ADA-USD/3")),
+  }
+  let upper = 1776975328844 + minute
+  pricing.is_valid(
+    oracle.source_price(with_facts(all_facts), source, upper, hour, -1),
+  )
+}
+
 // ================================================================== v6 config rules
 
 test config_rejects_ada_as_a_watched_coin() {
@@ -1972,7 +2128,7 @@ test config_rejects_ada_as_a_haven() {
 
 test config_rejects_a_script_harbor() {
   // A treasury validator expecting its own datum could never spend a payout.
-  !guard.config_valid(GuardConfig { ..config, harbor: Script(own_hash) })
+  !guard.config_valid(GuardConfig { ..config, harbor: from_script(own_hash) })
 }
 
 test config_rejects_a_script_fee_recipient() {

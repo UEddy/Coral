@@ -4,7 +4,7 @@
 // `Some = Constr 0 [x] | None = Constr 1 []`, byte arrays are hex strings.
 // Browser-safe: no Node-only imports.
 
-import { type Data, mConStr, mConStr0, mConStr1, mConStr2, mConStr3, stringToHex } from "@meshsdk/core";
+import { type Data, deserializeAddress, mConStr, mConStr0, mConStr1, mConStr2, mConStr3, stringToHex } from "@meshsdk/core";
 
 /** A key or script credential (the library's `Credential` shape). */
 export type Credential = { kind: "key" | "script"; hash: string };
@@ -32,7 +32,8 @@ export type PricedAsset = {
 
 export type GuardConfig = {
   owner: Credential;
-  harbor: Credential;
+  /** Bech32 address paid on each evacuation, matched in full (payment and stake parts). */
+  harbor: string;
   watched: PricedAsset[];
   havens: PricedAsset[];
   armDelay: number;
@@ -87,10 +88,26 @@ const sourceToData = (s: PriceSource): Data =>
 const pricedToData = (p: PricedAsset): Data =>
   mConStr0([assetToData(p.asset), p.scale, p.sources.map(sourceToData), rationalToData(p.threshold)]);
 
+/**
+ * A bech32 address as Aiken's `cardano/address.Address`:
+ * `Constr 0 [payment_credential, Option<StakeCredential>]`, the stake part
+ * inline (`Constr 0 [credential]`) or absent.
+ */
+export function addressToData(bech32: string): Data {
+  const a = deserializeAddress(bech32);
+  const payment: Credential = a.pubKeyHash ? { kind: "key", hash: a.pubKeyHash } : { kind: "script", hash: a.scriptHash };
+  const stake: Credential | null = a.stakeCredentialHash
+    ? { kind: "key", hash: a.stakeCredentialHash }
+    : a.stakeScriptCredentialHash
+      ? { kind: "script", hash: a.stakeScriptCredentialHash }
+      : null;
+  return mConStr0([credentialToData(payment), stake ? mConStr0([mConStr0([credentialToData(stake)])]) : mConStr1([])]);
+}
+
 export function guardConfigToData(c: GuardConfig): Data {
   return mConStr0([
     credentialToData(c.owner),
-    credentialToData(c.harbor),
+    addressToData(c.harbor),
     c.watched.map(pricedToData),
     c.havens.map(pricedToData),
     c.armDelay,

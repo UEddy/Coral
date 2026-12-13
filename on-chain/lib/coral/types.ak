@@ -1,7 +1,7 @@
 //// Coral types: configuration, per-asset state and redeemers of the
 //// `coral_guard` withdraw-0 spender. See `spec/coral.md`.
 
-use cardano/address.{Credential}
+use cardano/address.{Address, Credential}
 use cardano/assets.{AssetName, PolicyId}
 
 /// A native asset by policy and name. (ADA would have an empty policy; the
@@ -64,9 +64,11 @@ pub type PricedAsset {
 pub type GuardConfig {
   /// May spend freely (the Owner branch).
   owner: Credential,
-  /// Receives the haven coin on each evacuation: a key, never a script
-  /// (the payout carries the wallet input as its datum) and never the wallet.
-  harbor: Credential,
+  /// Receives the haven coin on each evacuation, at exactly this address
+  /// (payment and stake parts), so a keeper cannot choose where the payout's
+  /// ADA is delegated. Its payment part is a key, never a script (the payout
+  /// carries the wallet input as its datum) and never the wallet.
+  harbor: Address,
   watched: List<PricedAsset>,
   havens: List<PricedAsset>,
   /// ms between arming and the first possible evacuation.

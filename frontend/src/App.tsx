@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { clock, deployment, loadSnapshot, providerName, recordedDepeg, type Snapshot } from "./chain";
 import { Gauge } from "./Gauge";
 import { PREPROD_RUN } from "./preprodRun";
+import { RealOracles } from "./RealOracles";
 import { Replay } from "./Replay";
 import { WalletPanel } from "./WalletPanel";
 
@@ -67,16 +68,16 @@ export function App() {
               </div>
               <ol className="hero-steps" aria-label="How Coral acts">
                 <li>
-                  <b>Arm</b> when both sources are at or below your line
+                  <a href="#rules"><b>Arm</b></a> when both sources are at or below your line
                 </li>
                 <li>
-                  <b>Wait</b> out the delay for newer readings
+                  <a href="#rules"><b>Wait</b></a> out the delay for newer readings
                 </li>
                 <li>
-                  <b>Swap out</b> in slices, never under your floor
+                  <a href="#rules"><b>Swap out</b></a> in slices, never under your floor
                 </li>
                 <li>
-                  <b>Disarm</b> once the price is back
+                  <a href="#rules"><b>Disarm</b></a> once the price is back
                 </li>
               </ol>
             </section>
@@ -249,6 +250,7 @@ export function App() {
               The full rules and threat model are in the{" "}
               <a href="https://github.com/UEddy/Coral/blob/main/spec/coral.md">specification</a>.
             </p>
+            <RealOracles />
           </section>
         </main>
 

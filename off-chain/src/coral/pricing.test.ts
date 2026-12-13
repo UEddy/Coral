@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { agree, decodeFeed, discountBps, quorumOf, requiredPayout } from "./pricing.js";
 import { charli3Datum, guardActionToData, orcfaxDatum, type PricedAsset } from "./data.js";
 import { deserializeDatum, serializeData } from "@meshsdk/core";
-import { havenPrice, r } from "./client.js";
+import { havenPrice, pickFeed, r } from "./client.js";
+import type { UTxO } from "@meshsdk/core";
 
 // The off-chain pricing must give the validator's numbers exactly, or a keeper
 // would build transactions the guard refuses. These mirror the on-chain tests
@@ -53,6 +54,35 @@ describe("feed datums", () => {
       created: 1_765_707_459_510,
       expiry: 1_765_709_259_510,
     });
+  });
+
+  it("picks the Orcfax fact naming its feed among real preprod facts that share one token", () => {
+    // Three facts from the Orcfax preprod fact-statement address, April 2026,
+    // all carrying the fact-statement token (policy fa0f87…, empty name). The
+    // same facts back guard.test.ak's "Real Orcfax facts" tests.
+    const policy = "fa0f8722df2372ccbb3649a23e3c541ad7e4f8218b3500d0c0b505f7";
+    const tail = "d8799f581ca18585c95cd65367d4d0351e8efaee0b73c10259ac564a75c0e76de5ffff";
+    const facts = [
+      `d8799fd8799f4c4345522f4c512d4144412f331b0000019dbbe47cf3d8799f1b00000001db38bfb91b00000002540be400ffff${tail}`,
+      `d8799fd8799f4c4345522f4c512d4144412f331b0000019dbbfbb64cd8799f1b00000001db38bfb91b00000002540be400ffff${tail}`,
+      `d8799fd8799f4d4345522f4144412d5553442f331b0000019dbbb5c60cd8799f1a000789e11a001e8480ffff${tail}`,
+    ];
+    const utxos = facts.map(
+      (plutusData, i) =>
+        ({
+          input: { txHash: "aa".repeat(32), outputIndex: i },
+          output: { address: "", amount: [{ unit: "lovelace", quantity: "2000000" }, { unit: policy, quantity: "1" }], plutusData },
+        }) as UTxO,
+    );
+    const token = { policy, name: "" };
+    const adaUsd = pickFeed(utxos, { token, layout: { kind: "orcfax", feedId: "CER/ADA-USD/3" } });
+    expect(adaUsd?.reading.price).toEqual(r(494_049, 2_000_000));
+    expect(adaUsd?.utxo.input.outputIndex).toBe(2);
+    // Two facts for one feed: the newer one, so the transaction carries only it.
+    const lq = pickFeed(utxos, { token, layout: { kind: "orcfax", feedId: "CER/LQ-ADA/3" } });
+    expect(lq?.reading.created).toBe(1_776_975_328_844);
+    expect(lq?.utxo.input.outputIndex).toBe(1);
+    expect(pickFeed(utxos, { token, layout: { kind: "orcfax", feedId: "CER/DJED-USD/3" } })).toBeUndefined();
   });
 
   it("round-trips an Orcfax datum and checks its feed id", () => {

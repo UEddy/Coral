@@ -14,10 +14,8 @@ against: if the code and the spec disagree, one of them is wrong.
 - Each document describes **actors**, **assets**, **validators** (parameters,
   datum, redeemer, and the rules they enforce), **transactions** (inputs,
   outputs, mint), and the **invariants** the protocol must keep.
-- Keep the spec in step with the code: a pull request that changes a validator
-  updates its spec in the same change.
-- Formal, machine-checked specifications belong to the formal-methods
-  component, not here. This folder is the human-readable source of intent.
+- Keep the spec in step with the code: a change to a validator updates its
+  spec in the same commit.
 
 ## Documents
 

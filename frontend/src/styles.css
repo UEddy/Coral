@@ -860,6 +860,27 @@ section.block > .lede {
   max-width: var(--measure);
 }
 
+.real-oracles {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--mist);
+  max-width: var(--measure);
+}
+
+.real-oracles h3 {
+  margin: 0 0 0.5rem;
+}
+
+.real-oracles ul {
+  margin: 0.75rem 0 0;
+  padding-left: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.real-oracles li + li {
+  margin-top: 0.35rem;
+}
+
 /* ---------------------------------------------------------------- footer */
 
 footer {
@@ -1027,6 +1048,15 @@ footer ul {
 .hero-steps b {
   display: block;
   color: var(--ink);
+}
+
+.hero-steps a {
+  text-decoration: none;
+}
+
+.hero-steps a:hover b,
+.hero-steps a:focus-visible b {
+  text-decoration: underline;
 }
 
 @media (max-width: 40rem) {

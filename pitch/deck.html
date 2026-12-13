@@ -45,7 +45,7 @@ td.num, th.num { text-align: right; }
 .big-line { height: 4px; background: var(--coral); margin: 28px 0 24px; width: 140px; }
 .ask { font-family: "Bricolage"; font-weight: 700; font-stretch: 85%; font-size: 40px; letter-spacing: -0.02em; line-height: 1.12; max-width: 30ch; }
 
-.flow { display:grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 6px; }
+.flow { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 6px; }
 .flow .step { background: var(--foam); border-radius: 18px; padding: 18px 18px 20px; position: relative; }
 .flow .step.act { box-shadow: inset 0 0 0 2px var(--coral); }
 .flow .n { font-family: "Bricolage"; font-weight: 700; font-stretch: 85%; font-size: 16px; color: var(--depth); }
@@ -88,7 +88,8 @@ td.num, th.num { text-align: right; }
   <div class="cols wide-left">
     <div>
       <h2>Coral puts the exit inside the wallet.</h2>
-      <ul class="plain">
+      <p class="lead" style="font-size:20px;max-width:46ch;margin:-4px 0 14px">A new kind of wallet rule: a stranger may make one trade, on your terms, and only while two oracles agree.</p>
+      <ul class="plain" style="gap:14px">
         <li><b>Two sources must agree</b><span>Charli3- and Orcfax-style feeds, fresh, within 1%</span></li>
         <li><b>Arm, then wait</b><span>a sale needs a second, newer reading</span></li>
         <li><b>Leave in slices</b><span>part of the balance per window, never all at once</span></li>
@@ -120,11 +121,10 @@ td.num, th.num { text-align: right; }
   <g fill="#ee5d50"><rect x="520" y="128" width="40" height="8" rx="4"/><rect x="620" y="128" width="40" height="8" rx="4"/><rect x="720" y="128" width="40" height="8" rx="4"/></g>
 </svg>
   <div class="flow">
-    <div class="step"><div class="n">1</div><b>Both sources at or below the line</b><span>Two sources that share no feed with each other, fresh and within 1%, both put the coin at or under the owner's line.</span></div>
-    <div class="step"><div class="n">2</div><b>Arm</b><span>The guard records the time. Nothing leaves the wallet.</span><div class="who">any keeper</div></div>
-    <div class="step"><div class="n">3</div><b>Wait</b><span>The arm delay passes and the oracles publish again. The reading that armed can never sell.</span></div>
-    <div class="step act"><div class="n">4</div><b>Swap out in slices</b><span>Up to half the balance per window, never below the owner's floor. The keeper pays a healthy coin to the owner in the same transaction, at the guard's price less 0.5%, rising to 3%.</span><div class="who">any keeper</div></div>
-    <div class="step"><div class="n">5</div><b>Disarm</b><span>Both sources back above the line, on readings made after the arm: swaps stop. The owner can withdraw at any time.</span><div class="who">any keeper</div></div>
+    <div class="step"><div class="n">1</div><b>Arm</b><span>Two sources that share no feed with each other, fresh and within 1%, both put the coin at or under the owner's line. The guard records the time; nothing leaves the wallet.</span><div class="who">any keeper</div></div>
+    <div class="step"><div class="n">2</div><b>Wait</b><span>The arm delay passes and the oracles publish again. The reading that armed can never sell.</span></div>
+    <div class="step act"><div class="n">3</div><b>Swap out in slices</b><span>Up to half the balance per window, never below the owner's floor. The keeper pays a healthy coin to the owner in the same transaction, at the guard's price less 0.5%, rising to 3%.</span><div class="who">any keeper</div></div>
+    <div class="step"><div class="n">4</div><b>Disarm</b><span>Both sources back above the line, on readings made after the arm: swaps stop. The owner can withdraw at any time.</span><div class="who">any keeper</div></div>
   </div>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>4</span></div>
 </section>
@@ -140,8 +140,8 @@ td.num, th.num { text-align: right; }
 <!-- Replay chart -->
 <section class="slide">
   <h2 style="max-width:none;margin-bottom:8px">Through UST's collapse, Coral kept $717k of $1M.</h2>
-  <p class="lead" style="font-size:20px;max-width:80ch;margin-bottom:16px">Value of 1,000,000 UST, 7–16 May 2022, hourly prices, sold into a $1.9M pool. One swap at the line loses to slippage; holding loses to the collapse.</p>
-  <div class="chart"><svg viewBox="0 0 1120 352" width="1120" height="352" role="img" aria-label="Value of one million UST over 7 to 16 May 2022: holding ends at $157k, one swap at the line at $462k, Coral at $717k" style="font-family:'Public Sans',sans-serif">
+  <p class="lead" style="font-size:20px;max-width:80ch;margin-bottom:16px">Value of 1,000,000 UST, 7–16 May 2022, hourly prices, sold into a $1.9M pool, with the owner's floor at its lowest (10% of the line). A stop-loss, one swap at the line, loses to slippage; holding loses to the collapse.</p>
+  <div class="chart"><svg viewBox="0 0 1120 352" width="1120" height="352" role="img" aria-label="Value of one million UST over 7 to 16 May 2022: holding ends at $157k, a stop-loss (one swap at the line) at $462k, Coral at $717k" style="font-family:'Public Sans',sans-serif">
 <line x1="78" x2="938" y1="308.0" y2="308.0" stroke="#0f2a36" stroke-width="1.5"/>
 <text x="66" y="313.0" text-anchor="end" font-size="15" fill="#4a6470">$0</text>
 <line x1="78" x2="938" y1="238.5" y2="238.5" stroke="#dde5e7" stroke-width="1"/>
@@ -172,7 +172,7 @@ td.num, th.num { text-align: right; }
 <text x="944.0" y="125.5" font-size="14" fill="#4a6470">Coral</text>
 <circle cx="930.0" cy="179.6" r="5" fill="#0f2a36" stroke="#fff" stroke-width="2"/>
 <text x="944.0" y="177.6" font-size="17" font-weight="700" fill="#0f2a36">$462k</text>
-<text x="944.0" y="196.6" font-size="14" fill="#4a6470">One swap at the line</text>
+<text x="944.0" y="196.6" font-size="14" fill="#4a6470">Stop-loss (one swap)</text>
 <circle cx="930.0" cy="264.3" r="5" fill="#2563a8" stroke="#fff" stroke-width="2"/>
 <text x="944.0" y="262.3" font-size="17" font-weight="700" fill="#0f2a36">$157k</text>
 <text x="944.0" y="281.3" font-size="14" fill="#4a6470">Hold</text>
@@ -184,14 +184,14 @@ td.num, th.num { text-align: right; }
 <section class="slide">
   <h2>In a thin pool, Coral keeps the most at a million coins.</h2>
   <table>
-    <tr><th>Five real depegs, line $0.97, $1.9M pool</th><th class="num">100k coins: one swap / timed / Coral</th><th class="num">1M coins: one swap / timed / Coral</th></tr>
+    <tr><th>Five real depegs, line $0.97, $1.9M pool</th><th class="num">100k coins: stop-loss / timed / Coral</th><th class="num">1M coins: stop-loss / timed / Coral</th></tr>
     <tr><td>UST collapse, May 2022</td><td class="num">84.5% / 90.3% / 82.1%</td><td class="num">46.2% / 69.7% / <b>71.7%</b></td></tr>
     <tr><td>USDC after SVB, March 2023</td><td class="num">84.4% / 86.1% / <b>89.3%</b></td><td class="num">46.1% / 66.8% / <b>95.4%</b></td></tr>
     <tr class="hl"><td>USDA, January 2026</td><td class="num">86.4% / 93.1% / <b>94.2%</b></td><td class="num">47.0% / 71.6% / <b>95.4%</b></td></tr>
     <tr><td>DJED, November 2026 (no swap)</td><td class="num">87.5% / 93.5% / 108.4%</td><td class="num">47.4% / 71.9% / 108.4%</td></tr>
     <tr><td>USDA, December 2026 (no swap)</td><td class="num">87.4% / 93.7% / 100.2%</td><td class="num">47.4% / 72.0% / 100.2%</td></tr>
   </table>
-  <p class="note">End value as a share of the start. The pool is the size of the one a holder lost $6M of slippage in, buying USDA. The timed sale sells a third of the start per hour from the same trigger. Coral's keeper takes only what it can resell within its discount; the arm delay sat out the two short dips. Where Coral never swapped, its figure is what holding kept. At 100k coins a timed sale did better through UST; with no slippage at all, a stop-loss or a timed sale does better in three of the five. Replay settings: 1-hour arm delay, 33% of the balance per hour, discount 0.5–3% over 6 hours. Hourly data from Coinbase, Bitstamp and CoinGecko.</p>
+  <p class="note">End value as a share of the start. The pool is the size of the one a holder lost $6M of slippage in, buying USDA. The timed sale sells a third of the start per hour from the same trigger. Coral's keeper takes only what it can resell within its discount; the arm delay sat out the two short dips. Where Coral never swapped, its figure is what holding kept. At 100k coins a stop-loss and a timed sale both did better through UST; with no slippage at all, either does better in three of the five. Replay settings: 1-hour arm delay, 33% of the balance per hour, discount 0.5–3% over 6 hours. Hourly data from Coinbase, Bitstamp and CoinGecko.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>7</span></div>
 </section>
 
@@ -200,7 +200,7 @@ td.num, th.num { text-align: right; }
   <h2>Why this is possible now, and not before.</h2>
   <ul class="plain" style="max-width:66ch">
     <li><b>Smart wallets with spender scripts</b><span>contracts-library lets a rule like Coral run inside the wallet on each spend.</span></li>
-    <li><b>Two separate oracle networks</b><span>Charli3 and Orcfax both publish on chain. Their preprod feeds are stale, so the demo mocks their layouts; the guard decodes a real Charli3 datum.</span></li>
+    <li><b>Two separate oracle networks</b><span>Charli3 and Orcfax both publish on chain. Neither has a fresh preprod reading, so the demo mocks their layouts; the guard reads a real Charli3 datum and real Orcfax facts.</span></li>
     <li><b>Withdraw-0 checks</b><span>One script validates the whole transaction once, so a wallet rule stays cheap to run on each spend.</span></li>
     <li><b>Repeated small depegs</b><span>Three Cardano depegs in 2026 alone, each a day of manual decisions for holders.</span></li>
   </ul>
@@ -274,9 +274,10 @@ td.num, th.num { text-align: right; }
     <tr><td>Exchange stop-loss</td><td class="no">no</td><td class="yes">yes</td><td class="no">one venue</td><td class="no">no</td></tr>
     <tr><td>Bot holding your keys</td><td class="no">no</td><td class="yes">yes</td><td class="no">depends</td><td class="no">depends</td></tr>
     <tr><td>DEX limit order</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">no</td><td class="no">no</td></tr>
+    <tr><td>Ethereum smart wallet with an automation bot</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">depends</td><td class="no">depends</td></tr>
     <tr class="hl"><td>Coral</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes, on chain</td><td class="yes">yes, by window</td></tr>
   </table>
-  <p class="note">The trade-off: Coral exits in slices, so a crash in a single hour costs it more than an instant sale would. Below the owner's floor it stops selling.</p>
+  <p class="note">On Ethereum, an approved bot calls a strategy that trades through a DEX for the wallet. Coral has no bot list and no DEX call: the keeper brings the healthy coin, and the wallet checks the whole trade, payout included, before any coin leaves. The trade-off: Coral exits in slices, so a crash in a single hour costs it more than an instant sale would. Below the owner's floor it stops selling.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>12</span></div>
 </section>
 
@@ -297,7 +298,7 @@ td.num, th.num { text-align: right; }
   <h2>A team of one, and the ask</h2>
   <p class="ask">The Cardano Foundation's mainnet support and alwaystrue's technical help, to ship Coral on mainnet with live oracles and two treasury partners.</p>
   <div class="big-line"></div>
-  <p class="lead">Built by team Eddy (UEddy) during the hackathon: three validators with 131 on-chain tests (6 of them property-based), a devnet end-to-end test that CI runs on each push, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
+  <p class="lead">Built by team Eddy (UEddy) during the hackathon: three validators with 138 on-chain tests (6 of them property-based), a devnet end-to-end test that CI runs on each push, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>github.com/UEddy/Coral</span></div>
 </section>
 

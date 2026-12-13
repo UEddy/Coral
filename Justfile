@@ -63,11 +63,8 @@ test-integration:
 build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
-# Build the blueprint first (consumers read ../blueprint/plutus.json), then run
-# each component's tests in role order: on-chain, off-chain, the frontend,
-# then the devnet integration test.
-
-# Build everything, then run each component's tests
+# Consumers read ../blueprint/plutus.json, so the blueprint is built first.
+# Build the blueprint, then run the on-chain, off-chain, frontend and devnet tests
 test: build-on-chain test-on-chain test-off-chain test-frontend test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 

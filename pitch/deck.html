@@ -201,7 +201,7 @@ td.num, th.num { text-align: right; }
     <li><b>Smart wallets with spender scripts</b><span>contracts-library lets a rule like Coral run inside the wallet on each spend.</span></li>
     <li><b>Two separate oracle networks</b><span>Charli3 and Orcfax both publish on chain. Neither has a fresh preprod reading, so the demo mocks their layouts; the guard reads a real Charli3 datum and real Orcfax facts.</span></li>
     <li><b>Withdraw-0 checks</b><span>One script validates the whole transaction once, so a wallet rule stays cheap to run on each spend.</span></li>
-    <li><b>Repeated small depegs</b><span>Three Cardano depegs in 2026 alone, each a day of manual decisions for holders.</span></li>
+    <li><b>Depegs keep coming</b><span>Three on Cardano in 2026 alone, each a day of manual decisions for holders. This week Solana's hyUSD fell to about $0.81 after an exploit, and has not recovered.</span></li>
   </ul>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>8</span></div>
 </section>
@@ -210,10 +210,11 @@ td.num, th.num { text-align: right; }
 <section class="slide">
   <div class="cols">
     <div>
-      <h2>Treasuries need it first.</h2>
-      <ul class="plain">
-        <li><b>Buyers and users now</b><span>DAO and project treasuries, and funds holding stablecoins on Cardano. They cannot watch a screen all weekend.</span></li>
-        <li><b>Later</b><span>Retail holders, through wallet integrations. Early revenue does not depend on them.</span></li>
+      <h2>Three buyers, in order.</h2>
+      <ul class="plain" style="gap:16px;font-size:21px">
+        <li><b>Now: treasuries</b><span>DAOs, projects and funds holding stablecoins. They cannot watch a screen all weekend, and pay a yearly fee for a keeper that is always ready.</span></li>
+        <li><b>Next: stablecoin issuers</b><span>Slices protect their pools from one big dump. An issuer that keeps buys its own coin below the peg, which supports the peg and earns the gap to $1.</span></li>
+        <li><b>Later: wallets</b><span>Depeg protection as a wallet feature for retail. Coral earns the on-chain protocol fee on each swap.</span></li>
       </ul>
     </div>
     <div>
@@ -231,21 +232,23 @@ td.num, th.num { text-align: right; }
 
 <!-- 8 Business model -->
 <section class="slide">
-  <h2>One model: treasuries pay a yearly fee for a keeper that is always ready.</h2>
+  <h2 style="max-width:26ch">Break-even at 22 treasuries, on $26,400 a year of costs.</h2>
   <div class="cols">
     <div>
-      <div class="stat">0.30% <span style="font-size:32px">a year</span></div>
-      <div class="stat-label">of each guarded balance, invoiced, for a keeper that stays online with haven coins ready.</div>
-      <p class="note" style="font-size:17px">A treasury guarding $1M pays $3,000 a year: less than one rushed exit at a 1% loss. The keeper also pays a protocol fee the owner opts into (0.1% of each payout in the demo), out of its discount; the guard checks it.</p>
+      <ul class="plain" style="gap:16px;font-size:20px">
+        <li><b>Keeper service: 0.30% a year</b><span>of each guarded balance, invoiced. A treasury guarding $1M pays $3,000: less than one rushed exit at a 1% loss.</span></li>
+        <li><b>Protocol fee: 0.1% of each payout</b><span>paid by the keeper during a depeg, out of its discount. The guard enforces it; the owner opts in.</span></li>
+        <li><b>Keeper margin: 0.5% to 3%</b><span>the discount Coral's own keeper earns on each slice, plus the gap to $1 when the coin recovers.</span></li>
+      </ul>
     </div>
     <div>
       <table>
-        <tr><th>Assumptions, per year</th><th class="num"></th></tr>
+        <tr><th>Per year</th><th class="num"></th></tr>
         <tr><td>Keeper servers, chain data plan</td><td class="num">$2,400</td></tr>
         <tr><td>Part-time maintenance</td><td class="num">$24,000</td></tr>
         <tr class="hl"><td>Break-even guarded balance</td><td class="num">$8.8M</td></tr>
       </table>
-      <p class="note">$8.8M is about 15% of Cardano stablecoins today ($56–59M, DefiLlama, Nov 2026). The audit is a one-off cost, funded outside fees. Not in the table: the keeper's haven-coin inventory, capital rather than cost (at the demo's 50% per window, half a guarded balance for the first swap), and the risk of holding the depegged coin until it resells. A haven coin's issuer or a market maker already carries both.</p>
+      <p class="note">Break-even counts the yearly fee alone: 22 treasuries guarding $400k each. $8.8M is about 15% of Cardano's stablecoins ($56–59M, DefiLlama, Nov 2026) and 0.003% of the world's ($279B, DefiLlama, 14 Dec 2026). The audit is a one-off cost, funded outside fees. The keeper's haven coins are capital, not cost: half a guarded balance for the first swap at the demo's settings.</p>
     </div>
   </div>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>10</span></div>
@@ -253,14 +256,15 @@ td.num, th.num { text-align: right; }
 
 <!-- 9 Market -->
 <section class="slide">
-  <h2>Small on Cardano today, and the design is not Cardano-only.</h2>
-  <table style="max-width:900px">
-    <tr><th>Bottom-up, guarded balance</th><th class="num">Treasuries</th><th class="num">Avg. guarded</th><th class="num">Fees / year</th></tr>
-    <tr><td>Year 1: design partners</td><td class="num">5</td><td class="num">$400k</td><td class="num">$6,000</td></tr>
-    <tr class="hl"><td>Break-even</td><td class="num">22</td><td class="num">$400k</td><td class="num">$26,400</td></tr>
-    <tr><td>A third of today's Cardano supply</td><td class="num">n/a</td><td class="num">$19M total</td><td class="num">$57,000</td></tr>
+  <h2>Cardano first. The same guard fits $279B of stablecoins.</h2>
+  <table style="max-width:1000px">
+    <tr><th>Guarded balance (Coral's TVL)</th><th class="num">Treasuries</th><th class="num">Guarded</th><th class="num">Fees / year</th></tr>
+    <tr><td>Year 1: design partners</td><td class="num">5</td><td class="num">$2M</td><td class="num">$6,000</td></tr>
+    <tr class="hl"><td>Break-even</td><td class="num">22</td><td class="num">$8.8M</td><td class="num">$26,400</td></tr>
+    <tr><td>A third of Cardano's stablecoins today</td><td class="num">n/a</td><td class="num">$19M</td><td class="num">$57,000</td></tr>
+    <tr><td>0.1% of the world's stablecoins, on more chains</td><td class="num">n/a</td><td class="num">$279M</td><td class="num">$837,000</td></tr>
   </table>
-  <p class="note" style="font-size:18px;max-width:62ch">Coral earns more as Cardano's stablecoin supply grows. The same guard pattern fits any chain with smart-wallet spenders and two price oracles, where stablecoin balances are far larger. These figures are scenarios, not forecasts.</p>
+  <p class="note" style="font-size:18px;max-width:70ch">Each guarded wallet brings Cardano transactions: its creation and deposits, then, in a depeg, an arm, a swap per window and a disarm. Coral grows with Cardano's stablecoin supply; the guard pattern needs only smart-wallet spenders and two price oracles, so it ports to larger chains. These figures are scenarios, not forecasts, and exclude the protocol fee and keeper margin.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>11</span></div>
 </section>
 
@@ -280,6 +284,31 @@ td.num, th.num { text-align: right; }
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>12</span></div>
 </section>
 
+<!-- Setup screen, next build -->
+<section class="slide">
+  <div class="cols wide-left" style="grid-template-columns:1fr 1.05fr">
+    <div>
+      <h2>Next build: guard a wallet in one screen.</h2>
+      <p class="lead" style="font-size:21px;max-width:40ch">Today a guarded wallet is one command: <code style="font-size:18px;white-space:nowrap">wallet-create</code>. The app's setup screen comes first after the hackathon: pick the coins, the line, the floor and the haven, then sign once.</p>
+      <p class="note" style="font-size:16px">A design, not shipped. The SDK already builds each transaction it would sign.</p>
+    </div>
+    <div class="panel" style="padding:28px 30px;align-self:center;box-shadow:0 1px 0 var(--mist)">
+      <div style="font-family:Bricolage;font-weight:700;font-stretch:85%;font-size:28px;letter-spacing:-0.02em;margin-bottom:16px">Guard my wallet</div>
+      <div style="font-size:15px;color:var(--depth);margin-bottom:6px">Coins to guard</div>
+      <div style="display:flex;gap:8px;margin-bottom:16px"><span class="tag" style="background:var(--ink);color:var(--foam)">USDA 1,000</span><span class="tag" style="background:var(--ink);color:var(--foam)">DJED 500</span><span class="tag" style="box-shadow:inset 0 0 0 1px var(--mist)">USDM</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
+        <div><div style="font-size:15px;color:var(--depth)">Depeg line</div><div style="font-size:24px;font-weight:600;border-bottom:2px solid var(--coral);padding:4px 0">$0.97</div></div>
+        <div><div style="font-size:15px;color:var(--depth)">Floor (stop selling below)</div><div style="font-size:24px;font-weight:600;border-bottom:2px solid var(--mist);padding:4px 0">$0.485</div></div>
+        <div><div style="font-size:15px;color:var(--depth)">Haven coin</div><div style="font-size:24px;font-weight:600;border-bottom:2px solid var(--mist);padding:4px 0">USDM</div></div>
+        <div><div style="font-size:15px;color:var(--depth)">Share per 10 minutes</div><div style="font-size:24px;font-weight:600;border-bottom:2px solid var(--mist);padding:4px 0">50%</div></div>
+      </div>
+      <div style="font-size:15px;color:var(--depth);margin-bottom:18px">Payouts go to <b style="color:var(--ink)">addr_test1qp2psf…lh4yq</b>, your own address</div>
+      <div style="background:var(--coral);color:#fff;border-radius:999px;padding:14px 0;text-align:center;font-weight:700;font-size:20px">Guard my wallet</div>
+    </div>
+  </div>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>13</span></div>
+</section>
+
 <!-- 11 Road to mainnet -->
 <section class="slide">
   <h2>From preprod to mainnet in three steps.</h2>
@@ -289,13 +318,13 @@ td.num, th.num { text-align: right; }
     <li><b>3. Two design partners</b><span>Treasuries that hold Cardano stablecoins, guarded on mainnet with small balances first.</span></li>
     <li><b>Throughout: a funded keeper</b><span>One keeper holding haven coins for the partners, while the open keeper stays available to anyone.</span></li>
   </ul>
-  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>13</span></div>
+  <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>14</span></div>
 </section>
 
 <!-- 12 Team and ask -->
 <section class="slide dark">
   <h2>A team of one, and the ask</h2>
-  <p class="ask">The Cardano Foundation's mainnet support and alwaystrue's technical help, to ship Coral on mainnet with live oracles and two treasury partners.</p>
+  <p class="ask">The Cardano Foundation's $5,000 to ship and alwaystrue's mainnet support: live oracles, an audit, and two treasuries guarded on mainnet.</p>
   <div class="big-line"></div>
   <p class="lead">Built by team Eddy (UEddy) during the hackathon: three validators with 149 on-chain tests (7 of them property-based), a devnet end-to-end test that CI runs on each push, a preprod deployment that ran a full depeg, an SDK, a keeper and a web app. All open source.</p>
   <div class="foot"><span><img src="../brand/coral-mark.svg" alt="" />Coral</span><span>github.com/UEddy/Coral</span></div>

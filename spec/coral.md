@@ -280,7 +280,8 @@ Never send funds to the open-keeper key's addresses.
 An owner picks the watched coins and havens from a vetted list, not any
 token. The list is off-chain policy for the setup step: the guard's
 parameters and rules do not change, and it still checks each spend on its own.
-`wallet-create` refuses coins the list rejects.
+`wallet-create` and the web app's wallet setup form refuse coins the list
+rejects; the form also refuses a guarded coin as the payout coin.
 
 A coin passes when:
 

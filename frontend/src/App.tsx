@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { clock, deployment, loadSnapshot, providerName, recordedDepeg, type Snapshot } from "./chain";
 import { Coins } from "./Coins";
+import { useConnection } from "./connection";
 import { Gauge } from "./Gauge";
+import { GuardSetup } from "./GuardSetup";
+import { isComplete, lastMine, type MySetup } from "./mine";
 import { PREPROD_RUN } from "./preprodRun";
 import { RealOracles } from "./RealOracles";
 import { Replay } from "./Replay";
@@ -26,14 +29,27 @@ export function App() {
   // The board opens on the depeg I ran on preprod; "Live" reads the feeds now.
   const [view, setView] = useState<"recorded" | "live">("recorded");
   const recorded = recordedDepeg(RUN_AT);
+  const connection = useConnection();
+  // A guarded wallet the visitor set up in this browser, shown beside the demo wallet.
+  const [mine, setMine] = useState<MySetup | null>(() => {
+    const m = lastMine();
+    return isComplete(m) ? m : null;
+  });
+  const [shown, setShown] = useState<"demo" | "mine">("demo");
+  const spec = shown === "mine" && mine ? mine.spec : deployment.wallet;
 
   const refresh = useCallback(() => {
-    loadSnapshot()
+    loadSnapshot(spec)
       .then((s) => {
         setSnap(s);
         setError(null);
       })
       .catch((e) => setError((e as Error).message));
+  }, [spec]);
+
+  const onReady = useCallback((m: MySetup) => {
+    setMine(m);
+    setShown("mine");
   }, []);
 
   useEffect(() => {
@@ -171,7 +187,32 @@ export function App() {
               A contracts-library smart wallet with Coral registered as its spender. Its owner can always withdraw. Anyone
               else can only arm, disarm or swap, on the terms below.
             </p>
-            <WalletPanel snap={snap} refresh={refresh} />
+            {mine && (
+              <div className="toggle wallet-switch" role="group" aria-label="Which wallet to show">
+                <button type="button" aria-pressed={shown === "demo"} onClick={() => setShown("demo")}>
+                  Demo wallet
+                </button>
+                <button type="button" aria-pressed={shown === "mine"} onClick={() => setShown("mine")}>
+                  Your wallet
+                </button>
+              </div>
+            )}
+            <WalletPanel
+              snap={snap}
+              refresh={refresh}
+              spec={spec}
+              connection={connection}
+              title={shown === "mine" && mine ? "Your guarded wallet on preprod" : "Demo wallet on preprod"}
+            />
+          </section>
+
+          <section className="block" id="guard" aria-labelledby="guard-title">
+            <h2 id="guard-title">Guard a wallet of your own</h2>
+            <p className="lede">
+              Pick the coins, the line, the floor and the coin you want to be paid in, from the vetted preprod list. Then sign
+              the transactions that create the wallet, with test ADA and demo coins only.
+            </p>
+            <GuardSetup connection={connection} onReady={onReady} />
           </section>
 
           <section className="block" id="run" aria-labelledby="run-title">

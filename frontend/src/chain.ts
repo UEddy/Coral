@@ -12,6 +12,7 @@ import {
   fetchDemoFeeds,
   fetchWallet,
   type GuardConfig,
+  type GuardedWalletSpec,
   mulR,
   observe,
   type Observation,
@@ -79,7 +80,8 @@ function sourcePrices(asset: PricedAsset, obs: Observation): [Rational, Rational
   return [price(0), price(1)];
 }
 
-export async function loadSnapshot(): Promise<Snapshot | null> {
+/** The feeds, the chain time and a guarded wallet: the demo wallet unless another spec is given. */
+export async function loadSnapshot(spec: GuardedWalletSpec | undefined = deployment.wallet): Promise<Snapshot | null> {
   const config = activeConfig();
   if (!deployment.demo || !config) return null;
   const [now, feedMap] = await Promise.all([chainTime(ctx.provider), fetchDemoFeeds(ctx, deployment.demo)]);
@@ -97,7 +99,7 @@ export async function loadSnapshot(): Promise<Snapshot | null> {
     sources: sourcePrices(a, obs),
     updated,
   }));
-  const wallet = deployment.wallet ? await fetchWallet(ctx, deployment.wallet).catch(() => null) : null;
+  const wallet = spec ? await fetchWallet(ctx, spec).catch(() => null) : null;
   return { now, gauges, feeds, wallet };
 }
 

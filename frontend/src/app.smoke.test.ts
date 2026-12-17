@@ -108,6 +108,26 @@ describe("the built web app", () => {
     await page.close();
   }, 60_000);
 
+  it("offers only the payout coins the vetted list allows, and says what is wrong with a choice", async (t) => {
+    if (!browser) return t.skip();
+    const { page, errors } = await open(1400, 900);
+    const form = page.locator(".guard-form");
+    await form.scrollIntoViewIfNeeded();
+    const payout = form.getByRole("group", { name: "Paid out in" });
+    // USDA and DJED guarded: USDM is the only payout coin left.
+    expect(await payout.getByRole("button", { disabled: false }).allInnerTexts()).toEqual(["USDM"]);
+    // Guard DJED alone: USDA becomes a payout coin too, and DJED cannot pay for itself.
+    await form.getByRole("button", { name: "USDA", pressed: true }).click();
+    expect(await payout.getByRole("button", { disabled: false }).allInnerTexts()).toEqual(["USDA", "USDM"]);
+    await form.getByLabel("Floor").fill("0.99");
+    await form.getByText("Set the floor below the depeg line.").waitFor();
+    // With no wallet installed it says what to install, and offers no button to sign with.
+    await form.getByText(/Install a CIP-30 wallet/).waitFor();
+    expect(await form.getByRole("button", { name: "Guard my wallet" }).count()).toBe(0);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
   it("fits a phone screen without sideways scrolling", async (t) => {
     if (!browser) return t.skip();
     const { page, errors } = await open(390, 844);

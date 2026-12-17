@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import {
   act,
-  BrowserWallet,
   type BuiltTx,
   decide,
-  DEMO_COINS,
   type DemoCoin,
   demoCoin,
-  deserializeAddress,
+  type GuardedWalletSpec,
   guardedWalletScripts,
   type KeeperDecision,
   openKeeperSigner,
@@ -16,36 +14,39 @@ import {
 } from "coral-off-chain";
 
 import { clock, coinName, ctx, deployment, type Snapshot, units } from "./chain";
+import { type Connection, explorer } from "./connection";
 import { decisionCommand, decisionText, type Names } from "./words";
 
-type Connected = { wallet: BrowserWallet; name: string; address: string; keyHash: string };
-
-const explorer = (tx: string) => `https://preprod.cardanoscan.io/transaction/${tx}`;
-
-const names: Names = {
-  watched: (ix) => coinName(deployment.wallet!.config.watched[ix]),
-  haven: (ix) => coinName(deployment.wallet!.config.havens[ix]),
+const namesFor = (spec: GuardedWalletSpec): Names => ({
+  watched: (ix) => coinName(spec.config.watched[ix]),
+  haven: (ix) => coinName(spec.config.havens[ix]),
   amount: units,
   time: clock,
-};
+});
 
 const verb: Record<string, string> = { arm: "Armed", disarm: "Disarmed", evacuate: "Swapped out" };
 
-export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh: () => void }) {
-  const [installed, setInstalled] = useState<{ id: string; name: string }[]>([]);
-  const [conn, setConn] = useState<Connected | null>(null);
+export function WalletPanel({
+  snap,
+  refresh,
+  spec,
+  connection,
+  title,
+}: {
+  snap: Snapshot | null;
+  refresh: () => void;
+  /** The wallet to show: the demo wallet, or one the visitor set up. */
+  spec: GuardedWalletSpec | undefined;
+  connection: Connection;
+  title: string;
+}) {
+  const { installed, conn, connect, error: connectError } = connection;
   const [decision, setDecision] = useState<KeeperDecision | null>(null);
   const [decideFailed, setDecideFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ text: string; tx?: string; error?: boolean } | null>(null);
   const [coin, setCoin] = useState<DemoCoin>("USDA");
   const [amount, setAmount] = useState("100");
-
-  useEffect(() => {
-    setInstalled(BrowserWallet.getInstalledWallets().map((w) => ({ id: w.id, name: w.name })));
-  }, []);
-
-  const spec = deployment.wallet;
 
   useEffect(() => {
     if (!snap || !spec) return;
@@ -67,21 +68,6 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
       live = false;
     };
   }, [snap, conn, spec]);
-
-  const connect = async (id: string, name: string) => {
-    try {
-      const wallet = await BrowserWallet.enable(id);
-      if ((await wallet.getNetworkId()) !== 0) {
-        setStatus({ text: `${name} is on mainnet. Switch it to preprod to use Coral.`, error: true });
-        return;
-      }
-      const address = await wallet.getChangeAddress();
-      setConn({ wallet, name, address, keyHash: deserializeAddress(address).pubKeyHash });
-      setStatus(null);
-    } catch (e) {
-      setStatus({ text: `Could not connect ${name}: ${(e as Error).message}`, error: true });
-    }
-  };
 
   const run = async (label: string, build: () => Promise<BuiltTx | null>, keeper: boolean) => {
     if (!conn) return;
@@ -114,6 +100,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
   }
 
   const scripts = guardedWalletScripts(spec);
+  const coins = [...spec.config.watched, ...spec.config.havens].map(coinName);
   const isOwner = conn?.keyHash === spec.ownerKeyHash;
   const w = snap?.wallet;
   const actionable = decision && (decision.kind === "arm" || decision.kind === "disarm" || decision.kind === "evacuate");
@@ -121,7 +108,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
   return (
     <div className="wallet">
       <div className="panel">
-        <h3>Demo wallet on preprod</h3>
+        <h3>{title}</h3>
         {w ? (
           <table className="holdings">
             <thead>
@@ -201,7 +188,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
       <div className="panel stack">
         <h3>Act as its keeper</h3>
         {decision ? (
-          <p className="next-action">{decisionText(decision, names)}</p>
+          <p className="next-action">{decisionText(decision, namesFor(spec))}</p>
         ) : decideFailed || (snap && !spec) ? (
           <p className="note">Could not work out the keeper's next step from preprod. It tries again in 30 seconds.</p>
         ) : (
@@ -252,7 +239,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
                 className="row"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const a = demoCoin(deployment.demo!, coin);
+                  const a = demoCoin(deployment.demo!, coins.includes(coin) ? coin : coins[0]);
                   const q = BigInt(Math.round(Number(amount) * 1e6));
                   run(
                     "Withdrawn",
@@ -269,8 +256,8 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
               >
                 <label className="field">
                   Coin
-                  <select value={coin} onChange={(e) => setCoin(e.target.value as DemoCoin)}>
-                    {DEMO_COINS.map((c) => (
+                  <select value={coins.includes(coin) ? coin : coins[0]} onChange={(e) => setCoin(e.target.value as DemoCoin)}>
+                    {coins.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
                   </select>
@@ -286,6 +273,7 @@ export function WalletPanel({ snap, refresh }: { snap: Snapshot | null; refresh:
             )}
           </>
         )}
+        {connectError && !conn && <p className="status error">{connectError}</p>}
         {status && (
           <div className={`status ${status.error ? "error" : ""}`} role="status">
             {status.text}{" "}

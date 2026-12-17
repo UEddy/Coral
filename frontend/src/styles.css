@@ -1290,3 +1290,304 @@ footer ul {
     display: block;
   }
 }
+
+/* ---------------------------------------------------------------- guard my wallet */
+
+/* The form on the left, the signatures it takes on the right; stacked on a phone. */
+.guard {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 52rem) {
+  .guard {
+    grid-template-columns: 1fr;
+  }
+}
+
+.guard-form h3,
+.guard-steps h3 {
+  font-family: var(--display);
+  font-size: var(--s2);
+  font-stretch: 85%;
+  letter-spacing: -0.02em;
+}
+
+.guard-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.guard-fieldset legend,
+.guard-label,
+.guard-field > span:first-child,
+.guard-summary dt {
+  font-size: var(--s-1);
+  color: var(--depth);
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
+
+.guard-coins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.guard-coin {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+}
+
+.chip {
+  appearance: none;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--mist);
+  background: transparent;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--foam);
+}
+
+.chip:focus-visible,
+.guard-field input:focus-visible,
+.guard-deposit input:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.guard-deposit {
+  display: grid;
+  grid-template-columns: auto 5.5rem;
+  align-items: center;
+  column-gap: 0.5rem;
+  font-size: var(--s-1);
+  color: var(--depth);
+}
+
+.guard-deposit input {
+  font: inherit;
+  color: var(--ink);
+  width: 100%;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--mist);
+  border-radius: 0.6rem;
+  background: var(--foam);
+  text-align: right;
+}
+
+.guard-deposit small {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+}
+
+.guard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 30rem) {
+  .guard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.guard-field {
+  display: grid;
+  align-content: start;
+}
+
+.guard-field > span:first-child {
+  margin-bottom: 0.15rem;
+}
+
+/* A price reads as a figure on a ruled line; the depeg line takes coral, as on the gauges. */
+.dollar {
+  display: flex;
+  align-items: baseline;
+  font-size: var(--s2);
+  font-weight: 600;
+  border-bottom: 2px solid var(--mist);
+}
+
+.guard-field.line .dollar {
+  border-bottom-color: var(--coral);
+}
+
+.dollar input {
+  font: inherit;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  width: 100%;
+  padding: 0.2rem 0 0.3rem 0.1rem;
+}
+
+.guard-field small,
+.guard-choice small {
+  display: block;
+  font-size: var(--s-1);
+  color: var(--depth);
+  margin-top: 0.4rem;
+  max-width: 46ch;
+}
+
+.guard-label {
+  display: block;
+}
+
+.toggle button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.guard-payto {
+  color: var(--depth);
+  margin: 1.5rem 0 1rem;
+}
+
+.guard-payto b {
+  color: var(--ink);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.guard-problems {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: var(--s-1);
+  color: var(--coral-ink);
+}
+
+.guard-problems li + li {
+  margin-top: 0.25rem;
+}
+
+.guard-form .status {
+  margin-top: 1rem;
+}
+
+.guard-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 0;
+}
+
+.guard-summary dt {
+  margin-bottom: 0.1rem;
+}
+
+.guard-summary dd {
+  margin: 0;
+  font-size: var(--s1);
+  font-weight: 600;
+}
+
+/* The signatures: a numbered sequence, each mark filling as its step lands. */
+.steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 1.25rem 0;
+  padding: 0;
+}
+
+.step {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.step + .step {
+  border-top: 1px solid var(--shoal);
+}
+
+.step strong {
+  display: block;
+}
+
+.step span {
+  display: block;
+  font-size: var(--s-1);
+  color: var(--depth);
+}
+
+.step .step-state {
+  color: var(--ink);
+  margin-top: 0.25rem;
+}
+
+.step .step-state:empty {
+  display: none;
+}
+
+.step .step-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 2px solid var(--mist);
+  display: grid;
+  place-items: center;
+  font-size: var(--s-1);
+  font-weight: 700;
+  color: var(--depth);
+}
+
+.step .step-mark::before {
+  content: counter(step);
+}
+
+.step.sign .step-mark {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.step.wait .step-mark {
+  border-color: var(--water);
+  border-top-color: var(--ink);
+  animation: step-turn 1.1s linear infinite;
+}
+
+.step.wait .step-mark::before {
+  content: "";
+}
+
+.step.done .step-mark {
+  background: var(--kelp);
+  border-color: var(--kelp);
+  color: var(--foam);
+}
+
+.step.done .step-mark::before {
+  content: "\2713";
+}
+
+@keyframes step-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.wallet-switch {
+  margin: 0 0 1rem;
+}

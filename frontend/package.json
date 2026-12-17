@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Coral web app: live peg gauges, the guarded wallet, keeper and owner actions, and the incident replay",
+  "description": "Coral web app: live peg gauges, the guarded wallet, keeper and owner actions, wallet setup, and the incident replay",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

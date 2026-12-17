@@ -5,6 +5,7 @@
 //   status                         wallet, deployment, prices and guard state
 //   oracles                        read the real Charli3 and Orcfax outputs on preprod, with the guard's verdict
 //   addresses [network]            deployed script hashes, policy IDs and addresses (Markdown)
+//   stables [mainnet|preprod]      the vetted stablecoins an owner may guard, and each coin's checks
 //   demo-deploy                    mint the test coins and create the demo feeds (operator)
 //   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds this key holds (each feed key)
 //   feeds-split <address> [usda djed usdm]   move the Orcfax-style feeds to a second key (operator)
@@ -55,6 +56,15 @@ import { act, decide } from "./coral/keeper.js";
 import { demoGuardConfig } from "./coral/client.js";
 import { toNumber } from "./coral/pricing.js";
 import { armVerdict, readPreprodOracles } from "./coral/oracles.js";
+import {
+  LISTING_RULES,
+  MAINNET_STABLES,
+  havenChoices,
+  preprodDemoStables,
+  vetAll,
+  walletCoinProblems,
+  type StableList,
+} from "./coral/stables.js";
 import { connect, loadDeployment, loadEnv, saveDeployment, topupOnDevnet } from "./node.js";
 
 const [, , command = "status", ...args] = process.argv;
@@ -122,8 +132,42 @@ function printAddresses(network: string) {
   }
 }
 
+/** The preprod list, built from the demo coins on record. */
+function demoStables(d: Parameters<typeof demoCoin>[0]): StableList {
+  return preprodDemoStables({ USDA: demoCoin(d, "USDA"), DJED: demoCoin(d, "DJED"), USDM: demoCoin(d, "USDM") });
+}
+
+/** The vetted list and each coin's checks, from the list and deployments/<network>.json alone. */
+function printStables(network: string) {
+  let list: StableList;
+  if (network === "mainnet") list = MAINNET_STABLES;
+  else {
+    const dep = loadDeployment(network as Parameters<typeof loadDeployment>[0]);
+    if (!dep.demo) {
+      console.log(`No demo coins on ${network} (no deployments/${network}.json).`);
+      return;
+    }
+    list = demoStables(dep.demo);
+  }
+  const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+  console.log(`Stablecoins Coral lists on ${list.network}, checked ${list.asOf}.`);
+  console.log(
+    "A coin passes when two providers the guard can read publish a live price for it and its issuer is active" +
+      (list.poolsChecked ? `, and its deepest pool holds at least ${usd(LISTING_RULES.minPoolUsd)}.` : "."),
+  );
+  const vs = vetAll(list);
+  for (const v of vs) {
+    const c = v.coin;
+    console.log(`\n${v.ok ? "✓" : "✗"} ${c.symbol} · ${c.issuer} · ${c.kind} · ${c.asset.policy}.${c.asset.name}`);
+    for (const k of v.checks) console.log(`    ${k.pass ? "✓" : "✗"} ${k.rule}: ${k.detail}`);
+    if (v.ok) console.log(`    havens: ${havenChoices(c, list).map((h) => h.symbol).join(", ") || "none on the list"}`);
+  }
+  console.log(`\n${vs.filter((v) => v.ok).length} of ${vs.length} pass. Sources: ${list.sources.join("; ")}.`);
+}
+
 async function main() {
   if (command === "addresses") return printAddresses(args[0] ?? "preprod");
+  if (command === "stables") return printStables(args[0] ?? "mainnet");
   console.log(`Coral · blueprint ${hasBundledBlueprint() ? "bundled" : "MISSING (run `just build`)"}`);
   const loaded = loadEnv();
   if (!loaded.ok) {
@@ -290,6 +334,13 @@ async function main() {
         return;
       }
       const config = demoGuardConfig(d, keyHash, address);
+      // Only coins the vetted list allows, with a haven allowed for each.
+      const problems = walletCoinProblems(
+        demoStables(d),
+        config.watched.map((a) => a.asset),
+        config.havens.map((a) => a.asset),
+      );
+      if (problems.length) throw new Error(`the vetted list refuses these coins: ${problems.join("; ")}`);
       const setup = await setupGuardedWallet(ctx, wallet, { config, vaultAddress: vaultAddressFor(d.operatorKeyHash, env.networkId) });
       const h1 = await submit(setup.built, "settings + wallet script");
       let spec: GuardedWalletSpec = {

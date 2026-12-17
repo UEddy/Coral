@@ -275,6 +275,35 @@ member, it satisfies the wallet's signature check. Anything else the
 transaction does is checked by Coral's withdraw-0 against the rules above.
 Never send funds to the open-keeper key's addresses.
 
+## Vetted list (off-chain: `off-chain/src/coral/stables.ts`)
+
+An owner picks the watched coins and havens from a vetted list, not any
+token. The list is off-chain policy for the setup step: the guard's
+parameters and rules do not change, and it still checks each spend on its own.
+`wallet-create` refuses coins the list rejects.
+
+A coin passes when:
+
+1. **Two sources.** At least two providers publish a live price for it in a
+   layout the guard reads (Charli3 or Orcfax today). A provider counts once,
+   since its feeds can move together.
+2. **Issuer.** Its issuer is still issuing it; a coin being wound down is refused.
+3. **Pool.** Its deepest pool a keeper can resell into holds at least
+   $250,000. The list also shows what a keeper can resell per swap at the full
+   discount: the largest `q` with `(1 − fee)·x/(x + q) ≥ 1 − discount_max`, for
+   `x` coins on the coin's side of a constant-product pool. Preprod has no real
+   pools; the demo keeper holds the haven coin, so this check is skipped there.
+
+A haven must pass too, come from another issuer than the watched coin, and not
+share its ADA collateral: two coins backed by ADA fall together.
+
+On mainnet (checked 17 December 2026) no coin passes. Charli3 no longer
+operates oracle feeds, which leaves Orcfax as the only provider in a layout the
+guard reads; its mainnet list prices ADA-USDM, ADA-USDA, ADA-iUSD and ADA-DJED
+from DEX pools, and has no USDCx feed. USDM and USDA clear the issuer and pool
+checks; DJED shuts down on 31 December 2026. A second source needs a provider
+whose layout the guard can decode, such as Pyth, which is a validator change.
+
 ## Transactions (off-chain: `off-chain/src/coral/client.ts`)
 
 | Transaction | Signers | Notes |

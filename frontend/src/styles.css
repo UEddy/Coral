@@ -881,6 +881,168 @@ section.block > .lede {
   margin-top: 0.35rem;
 }
 
+/* ---------------------------------------------------------------- coins
+   The vetted list. Each coin's deepest pool is drawn as water against the
+   listing bar, the way a gauge draws the price against the depeg line. */
+
+.coins-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.coins-count {
+  margin: 0;
+  font-size: var(--s1);
+  color: var(--depth);
+}
+
+.coins-count b {
+  font-family: var(--display);
+  font-size: var(--s3);
+  color: var(--ink);
+  margin-right: 0.35rem;
+}
+
+.coins-cols,
+.coin {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.coins-cols {
+  font-size: var(--s-1);
+  color: var(--depth);
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.coins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.coin {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--mist);
+}
+
+.coin-id b {
+  display: block;
+  font-family: var(--display);
+  font-size: var(--s2);
+  line-height: 1.1;
+}
+
+.coin-id span,
+.coin-check small {
+  display: block;
+  font-size: var(--s-1);
+  color: var(--depth);
+}
+
+.coin-check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.mark {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  transform: translateY(0.05rem);
+}
+
+.mark.pass {
+  background: var(--kelp);
+}
+
+.mark.fail {
+  box-shadow: inset 0 0 0 2px var(--coral);
+}
+
+.depth-wrap {
+  display: grid;
+  gap: 0.45rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.depth {
+  position: relative;
+  display: block;
+  height: 0.75rem;
+  background: var(--foam);
+  box-shadow: inset 0 0 0 1px var(--mist);
+  border-radius: 2px;
+}
+
+.depth-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--water);
+  border-radius: 2px;
+}
+
+.coin.ok .depth-fill,
+.depth-cell:has(.mark.pass) .depth-fill {
+  background: var(--kelp);
+}
+
+.depth-bar {
+  position: absolute;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--coral);
+}
+
+.coin-havens {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: var(--s-1);
+  color: var(--kelp);
+  font-weight: 600;
+}
+
+.coins-after {
+  margin: 1.5rem 0 0.75rem;
+  font-size: var(--s1);
+  max-width: var(--measure);
+}
+
+@media (max-width: 52rem) {
+  .coins-cols {
+    display: none;
+  }
+
+  .coin {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .coin-id,
+  .depth-cell,
+  .coin-havens {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 30rem) {
+  .coin {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------------------------------------------------------------- footer */
 
 footer {
@@ -1113,5 +1275,18 @@ footer ul {
 @media (prefers-reduced-motion: reduce) {
   .run-phase summary::before {
     transition: none;
+  }
+}
+
+.cell-label {
+  display: none;
+  font-style: normal;
+  font-size: var(--s-1);
+  color: var(--depth);
+}
+
+@media (max-width: 52rem) {
+  .cell-label {
+    display: block;
   }
 }

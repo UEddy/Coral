@@ -42,6 +42,10 @@ demo-deploy: _install
 market usda djed usdm ada="0.45": _install
     npx tsx src/cli.ts market {{usda}} {{djed}} {{usdm}} {{ada}}
 
+# The vetted stablecoins an owner may guard, with each coin's checks (mainnet or preprod).
+stables network="mainnet": _install
+    @npx tsx src/cli.ts stables {{network}}
+
 # Read the real Charli3 and Orcfax outputs on preprod, with whether the guard would arm on them
 oracles: _install
     npx tsx src/cli.ts oracles

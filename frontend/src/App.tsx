@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { clock, deployment, loadSnapshot, providerName, recordedDepeg, type Snapshot } from "./chain";
+import { Coins } from "./Coins";
 import { Gauge } from "./Gauge";
 import { PREPROD_RUN } from "./preprodRun";
 import { RealOracles } from "./RealOracles";
@@ -253,6 +254,15 @@ export function App() {
               <a href="https://github.com/UEddy/Coral/blob/main/spec/coral.md">specification</a>.
             </p>
             <RealOracles />
+          </section>
+
+          <section className="block" id="coins" aria-labelledby="coins-title">
+            <h2 id="coins-title">Which stablecoins Coral can guard</h2>
+            <p className="lede">
+              An owner picks from a vetted list, not any token. A coin makes the list when two independent price sources the
+              guard can read publish it, its issuer is still issuing it, and a keeper has a pool deep enough to resell into.
+            </p>
+            <Coins />
           </section>
         </main>
 

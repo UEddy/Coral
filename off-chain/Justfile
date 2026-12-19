@@ -38,9 +38,13 @@ addresses network="preprod": _install
 demo-deploy: _install
     npx tsx src/cli.ts demo-deploy
 
+# Operator, once: add demo USDC and USDT, with a Charli3-style and an Orcfax-style feed each.
+demo-add-stables: _install
+    npx tsx src/cli.ts demo-add-stables
+
 # Each feed key: publish USD prices to the demo feeds it holds, e.g. `just market 0.90 1 1`.
-market usda djed usdm ada="0.45": _install
-    npx tsx src/cli.ts market {{usda}} {{djed}} {{usdm}} {{ada}}
+market usda djed usdm ada="0.45" usdc="1" usdt="1": _install
+    npx tsx src/cli.ts market {{usda}} {{djed}} {{usdm}} {{ada}} {{usdc}} {{usdt}}
 
 # The vetted stablecoins an owner may guard, with each coin's checks (mainnet or preprod).
 stables network="mainnet": _install
@@ -51,8 +55,8 @@ oracles: _install
     npx tsx src/cli.ts oracles
 
 # Operator: send demo coins and ADA (10 by default) to an address.
-fund address usda="0" djed="0" usdm="0" ada="10": _install
-    npx tsx src/cli.ts fund {{address}} {{usda}} {{djed}} {{usdm}} {{ada}}
+fund address usda="0" djed="0" usdm="0" ada="10" usdc="0" usdt="0": _install
+    npx tsx src/cli.ts fund {{address}} {{usda}} {{djed}} {{usdm}} {{ada}} {{usdc}} {{usdt}}
 
 # Owner: create a guarded wallet and deposit USDA and DJED into it.
 wallet-create usda="0" djed="0": _install

@@ -6,7 +6,7 @@ import {
   type StableList,
   type StableListing,
   deepestPool,
-  demoCoin,
+  demoCoinIds,
   exitPerSwapUsd,
   havenChoices,
   preprodDemoStables,
@@ -21,11 +21,7 @@ import { deployment } from "./chain";
 // is marked on each coin's depth the way the depeg line is marked on a peg.
 
 const demoList: StableList | null = deployment.demo
-  ? preprodDemoStables({
-      USDA: demoCoin(deployment.demo, "USDA"),
-      DJED: demoCoin(deployment.demo, "DJED"),
-      USDM: demoCoin(deployment.demo, "USDM"),
-    })
+  ? preprodDemoStables(demoCoinIds(deployment.demo))
   : null;
 
 const short = (n: number) => (n >= 1_000_000 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1000)}k`);

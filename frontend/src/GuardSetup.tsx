@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   type BuiltTx,
-  DEMO_COINS,
+  deployedCoins,
   type DemoCoin,
   demoCoin,
   deployedHashes,
@@ -90,6 +90,7 @@ export function GuardSetup({
 }) {
   const { installed, conn, error: connectError } = connection;
   const d = deployment.demo;
+  const coins = d ? deployedCoins(d) : [];
   const [form, setForm] = useState<GuardForm>(DEFAULT_FORM);
   const [utxos, setUtxos] = useState<UTxO[] | null>(null);
   const [mine, setMine] = useState<MySetup | null>(null);
@@ -149,7 +150,7 @@ export function GuardSetup({
 
   const set = (patch: Partial<GuardForm>) => setForm((f) => ({ ...f, ...patch }));
   const toggleCoin = (c: DemoCoin) => {
-    const watched = form.watched.includes(c) ? form.watched.filter((x) => x !== c) : DEMO_COINS.filter((x) => x === c || form.watched.includes(x));
+    const watched = form.watched.includes(c) ? form.watched.filter((x) => x !== c) : coins.filter((x) => x === c || form.watched.includes(x));
     // Keep the payout coin if the list still allows it, else take the first it allows.
     const ok = havenOptions(d, watched).filter((o) => !o.refused).map((o) => o.coin);
     set({ watched, haven: form.haven && ok.includes(form.haven) ? form.haven : (ok[0] ?? null) });
@@ -352,7 +353,7 @@ export function GuardSetup({
             Coins to guard
           </span>
           <div className="guard-coins" role="group" aria-labelledby="coins-label">
-            {DEMO_COINS.map((c) => {
+            {coins.map((c) => {
               const on = form.watched.includes(c);
               return (
                 <div key={c} className={`guard-coin ${on ? "on" : ""}`}>

@@ -141,13 +141,23 @@ export type DemoDeployment = {
   feedAddressB?: string;
   /** The UTxO the feed policy is parameterised by. */
   feedSeed: OutRef;
+  /**
+   * The UTxO the second feed policy is parameterised by: the feeds of demo
+   * USDC and USDT, added after the first deployment by `demo-add-stables`.
+   * The feed policy is one-shot, so later coins need a policy of their own.
+   */
+  extraFeedSeed?: OutRef;
 };
 
-export const DEMO_COINS = ["USDA", "DJED", "USDM"] as const;
+/** The coins of the first demo deployment. */
+export const BASE_DEMO_COINS = ["USDA", "DJED", "USDM"] as const;
+/** Coins added later with their own feed policy (`demo-add-stables`). */
+export const EXTRA_DEMO_COINS = ["USDC", "USDT"] as const;
+export const DEMO_COINS = [...BASE_DEMO_COINS, ...EXTRA_DEMO_COINS] as const;
 export type DemoCoin = (typeof DEMO_COINS)[number];
 
 /** Each coin has two independent sources: Charli3 COIN/USD, and Orcfax COIN/ADA × Orcfax ADA/USD. */
-export const DEMO_FEEDS = [
+export const BASE_DEMO_FEEDS = [
   "C3-USDA-USD",
   "C3-DJED-USD",
   "C3-USDM-USD",
@@ -156,7 +166,22 @@ export const DEMO_FEEDS = [
   "OFX-USDM-ADA",
   "OFX-ADA-USD",
 ] as const;
+/** The added coins' feeds. They share the first set's Orcfax ADA/USD feed. */
+export const EXTRA_DEMO_FEEDS = ["C3-USDC-USD", "C3-USDT-USD", "OFX-USDC-ADA", "OFX-USDT-ADA"] as const;
+export const DEMO_FEEDS = [...BASE_DEMO_FEEDS, ...EXTRA_DEMO_FEEDS] as const;
 export type DemoFeed = (typeof DEMO_FEEDS)[number];
+
+const isExtraFeed = (name: DemoFeed) => (EXTRA_DEMO_FEEDS as readonly string[]).includes(name);
+
+/** The coins a deployment has minted: the first three, plus USDC and USDT once they are added. */
+export function deployedCoins(d: DemoDeployment): DemoCoin[] {
+  return d.extraFeedSeed ? [...DEMO_COINS] : [...BASE_DEMO_COINS];
+}
+
+/** The feeds a deployment has created. */
+export function deployedFeeds(d: DemoDeployment): DemoFeed[] {
+  return d.extraFeedSeed ? [...DEMO_FEEDS] : [...BASE_DEMO_FEEDS];
+}
 
 export const DEMO_SCALE = 1_000_000n;
 
@@ -165,15 +190,32 @@ const orcfaxId = (f: string) => `CER/${f.slice(4)}/3`;
 export function demoScripts(d: DemoDeployment) {
   const coins = mockStableScript(d.operatorKeyHash);
   const feeds = coralFeedScript(d.feedSeed);
-  return { coins, coinPolicy: scriptHash(coins), feeds, feedPolicy: scriptHash(feeds) };
+  const extraFeeds = d.extraFeedSeed ? coralFeedScript(d.extraFeedSeed) : undefined;
+  return {
+    coins,
+    coinPolicy: scriptHash(coins),
+    feeds,
+    feedPolicy: scriptHash(feeds),
+    extraFeeds,
+    extraFeedPolicy: extraFeeds ? scriptHash(extraFeeds) : undefined,
+  };
 }
 
 export function demoCoin(d: DemoDeployment, coin: DemoCoin): AssetId {
   return { policy: demoScripts(d).coinPolicy, name: stringToHex(`t${coin}`) };
 }
 
+/** The asset of each coin the deployment has minted. */
+export function demoCoinIds(d: DemoDeployment): { USDA: AssetId; DJED: AssetId; USDM: AssetId; USDC?: AssetId; USDT?: AssetId } {
+  const ids = Object.fromEntries(deployedCoins(d).map((c) => [c, demoCoin(d, c)]));
+  return ids as { USDA: AssetId; DJED: AssetId; USDM: AssetId; USDC?: AssetId; USDT?: AssetId };
+}
+
 export function demoFeed(d: DemoDeployment, name: DemoFeed): Feed {
-  const token = { policy: demoScripts(d).feedPolicy, name: stringToHex(name) };
+  const s = demoScripts(d);
+  const policy = isExtraFeed(name) ? s.extraFeedPolicy : s.feedPolicy;
+  if (!policy) throw new Error(`feed ${name} is not deployed: run \`demo-add-stables\` first`);
+  const token = { policy, name: stringToHex(name) };
   return name.startsWith("C3")
     ? { token, layout: { kind: "charli3", entry: 0 } }
     : { token, layout: { kind: "orcfax", feedId: orcfaxId(name) } };
@@ -241,7 +283,7 @@ export function demoFeedDatum(name: DemoFeed, market: Market, now: number, ttlMs
 export const r = (num: number | bigint, den: number | bigint = 1): Rational => ({ num: BigInt(num), den: BigInt(den) });
 
 /** All coins at $1, ADA at $0.45. */
-export const CALM_MARKET: Market = { USDA: r(1), DJED: r(1), USDM: r(1), ADA: r(45, 100) };
+export const CALM_MARKET: Market = { USDA: r(1), DJED: r(1), USDM: r(1), USDC: r(1), USDT: r(1), ADA: r(45, 100) };
 
 /**
  * Deploy the demo environment in one transaction, signed by the operator:
@@ -264,13 +306,13 @@ export async function deployDemo(
     feedSeed: { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex },
   };
   const s = demoScripts(deployment);
-  const coinAssets = Object.fromEntries(DEMO_COINS.map((c) => [stringToHex(`t${c}`), p.supply]));
+  const coinAssets = Object.fromEntries(BASE_DEMO_COINS.map((c) => [stringToHex(`t${c}`), p.supply]));
   const parts: PartEntry[] = [
     feedsCreateParts({
       script: s.feeds,
       policyId: s.feedPolicy,
       seed,
-      feeds: DEMO_FEEDS.map((name) => ({ tokenName: stringToHex(name), datum: demoFeedDatum(name, p.market, p.now) })),
+      feeds: BASE_DEMO_FEEDS.map((name) => ({ tokenName: stringToHex(name), datum: demoFeedDatum(name, p.market, p.now) })),
       feedAddress: deployment.feedAddress,
     }),
     guard.pubKey({ keyHash: operatorKeyHash }),
@@ -279,20 +321,75 @@ export async function deployDemo(
       address: operatorAddress,
       value: {
         lovelace: 2_000_000n,
-        ...Object.fromEntries(DEMO_COINS.map((c) => [s.coinPolicy + stringToHex(`t${c}`), p.supply])),
+        ...Object.fromEntries(BASE_DEMO_COINS.map((c) => [s.coinPolicy + stringToHex(`t${c}`), p.supply])),
       },
     }),
   ];
   return { deployment, built: await builder(ctx).build(parts, { payer: operator }) };
 }
 
-/** The feed UTxOs, by feed name, at the feed address. */
-export async function fetchDemoFeeds(ctx: CoralContext, d: DemoDeployment): Promise<Record<DemoFeed, UTxO>> {
+/**
+ * Add demo USDC and USDT to a deployment, in one transaction signed by the
+ * operator: mint `supply` of each under the same coin policy, and create their
+ * four feeds under a second feed policy, seeded by one of the operator's UTxOs.
+ * The Charli3-style feeds go to the operator's feed address, the Orcfax-style
+ * ones to the second feed key's address once the feeds are split, so each
+ * source keeps answering to its own key. Nothing about existing wallets changes.
+ */
+export async function addDemoStables(
+  ctx: CoralContext,
+  operator: CoralWallet,
+  d: DemoDeployment,
+  p: { market: Market; now: number; supply: bigint },
+): Promise<{ deployment: DemoDeployment; built: BuiltTx }> {
+  if (d.extraFeedSeed) throw new Error("demo USDC and USDT are already deployed");
+  const operatorAddress = await operator.getChangeAddress();
+  if (deserializeAddress(operatorAddress).pubKeyHash !== d.operatorKeyHash) throw new Error("sign with the operator key");
+  const utxos = await walletUtxos(ctx, operator);
+  const seed = utxos.find((u) => u.output.amount.length === 1) ?? utxos[0];
+  if (!seed) throw new Error("the operator wallet is empty");
+  const deployment: DemoDeployment = { ...d, extraFeedSeed: { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex } };
+  const s = demoScripts(deployment);
+  // Charli3-style feeds stay with the operator; Orcfax-style ones go to the second key once split.
+  const feedAddressOf = (name: DemoFeed) => (feedFamily(name) === "orcfax" ? (d.feedAddressB ?? d.feedAddress) : d.feedAddress);
+  const parts: PartEntry[] = [
+    spend.pubKey({ utxo: seed }),
+    mint.plutus({
+      script: s.extraFeeds!,
+      redeemer: { data: mConStr0([]) },
+      assets: Object.fromEntries(EXTRA_DEMO_FEEDS.map((name) => [stringToHex(name), 1n])),
+    }),
+    EXTRA_DEMO_FEEDS.map((name) =>
+      output({
+        address: feedAddressOf(name),
+        value: { lovelace: 2_000_000n, [s.extraFeedPolicy! + stringToHex(name)]: 1n },
+        datum: { type: "inline", data: demoFeedDatum(name, p.market, p.now) },
+      }),
+    ),
+    guard.pubKey({ keyHash: d.operatorKeyHash }),
+    mint.plutus({
+      script: s.coins,
+      redeemer: { data: mConStr0([]) },
+      assets: Object.fromEntries(EXTRA_DEMO_COINS.map((c) => [stringToHex(`t${c}`), p.supply])),
+    }),
+    output({
+      address: operatorAddress,
+      value: {
+        lovelace: 2_000_000n,
+        ...Object.fromEntries(EXTRA_DEMO_COINS.map((c) => [s.coinPolicy + stringToHex(`t${c}`), p.supply])),
+      },
+    }),
+  ];
+  return { deployment, built: await builder(ctx).build(parts, { payer: operator }) };
+}
+
+/** The feed UTxOs of the deployed feeds, by feed name, at the feed addresses. */
+export async function fetchDemoFeeds(ctx: CoralContext, d: DemoDeployment): Promise<Partial<Record<DemoFeed, UTxO>>> {
     const utxos = (
     await Promise.all([d.feedAddress, d.feedAddressB].filter((a): a is string => !!a).map((a) => ctx.provider.fetchAddressUTxOs(a)))
   ).flat();
-  const out = {} as Record<DemoFeed, UTxO>;
-  for (const name of DEMO_FEEDS) {
+  const out: Partial<Record<DemoFeed, UTxO>> = {};
+  for (const name of deployedFeeds(d)) {
     const unit = unitOf(demoFeed(d, name).token);
     const u = utxos.find((x) => x.output.amount.some((a) => a.unit === unit));
         if (!u) throw new Error(`feed ${name} not found at the feed addresses`);
@@ -317,13 +414,13 @@ export async function updateDemoFeeds(
 ): Promise<BuiltTx> {
   const feeds = await fetchDemoFeeds(ctx, d);
   const signer = deserializeAddress(await operator.getChangeAddress()).pubKeyHash;
-  const mine = DEMO_FEEDS.filter((name) => deserializeAddress(feeds[name].output.address).pubKeyHash === signer);
+  const mine = deployedFeeds(d).filter((name) => deserializeAddress(feeds[name]!.output.address).pubKeyHash === signer);
   if (mine.length === 0) throw new Error("this key holds none of the demo feeds");
   const parts: PartEntry[] = mine.map((name) => [
-    spend.pubKey({ utxo: feeds[name] }),
+    spend.pubKey({ utxo: feeds[name]! }),
     output({
-      address: feeds[name].output.address,
-      value: feeds[name].output.amount,
+      address: feeds[name]!.output.address,
+      value: feeds[name]!.output.amount,
       datum: { type: "inline", data: demoFeedDatum(name, p.market, p.now) },
     }),
   ]);
@@ -346,9 +443,9 @@ export async function splitDemoFeeds(
   if (oracleBKeyHash === d.operatorKeyHash) throw new Error("the second feed key must differ from the operator");
   const feedAddressB = serializeAddressObj(pubKeyAddress(oracleBKeyHash), ctx.networkId);
   const feeds = await fetchDemoFeeds(ctx, d);
-  const parts: PartEntry[] = DEMO_FEEDS.filter((n) => feedFamily(n) === "orcfax").map((name) => [
-    spend.pubKey({ utxo: feeds[name] }),
-    output({ address: feedAddressB, value: feeds[name].output.amount, datum: { type: "inline", data: demoFeedDatum(name, p.market, p.now) } }),
+  const parts: PartEntry[] = deployedFeeds(d).filter((n) => feedFamily(n) === "orcfax").map((name) => [
+    spend.pubKey({ utxo: feeds[name]! }),
+    output({ address: feedAddressB, value: feeds[name]!.output.amount, datum: { type: "inline", data: demoFeedDatum(name, p.market, p.now) } }),
   ]);
   return { deployment: { ...d, feedAddressB }, built: await builder(ctx).build(parts, { payer: operator }) };
 }

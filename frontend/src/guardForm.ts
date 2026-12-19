@@ -3,7 +3,8 @@
 // without a chain (guardForm.test.ts).
 
 import {
-  DEMO_COINS,
+  deployedCoins,
+  demoCoinIds,
   type DemoCoin,
   type DemoDeployment,
   demoCoin,
@@ -52,10 +53,10 @@ export const LINE_MAX = 0.995;
 export const HAVEN_LINE = 0.99;
 
 export const demoList = (d: DemoDeployment): StableList =>
-  preprodDemoStables({ USDA: demoCoin(d, "USDA"), DJED: demoCoin(d, "DJED"), USDM: demoCoin(d, "USDM") });
+  preprodDemoStables(demoCoinIds(d));
 
 /** The list names coins tUSDA; the app calls them USDA. */
-const plain = (s: string) => s.replace(/\bt(USDA|DJED|USDM)\b/g, "$1");
+const plain = (s: string) => s.replace(/\bt(USDA|DJED|USDM|USDC|USDT)\b/g, "$1");
 
 const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? a : gcd(b, a % b));
 
@@ -81,7 +82,7 @@ export function floorBps(line: Rational, floor: Rational): number {
  */
 export function havenOptions(d: DemoDeployment, watched: DemoCoin[]): { coin: DemoCoin; refused?: string }[] {
   const list = demoList(d);
-  return DEMO_COINS.map((coin) => {
+  return deployedCoins(d).map((coin) => {
     if (watched.includes(coin)) return { coin, refused: `${coin} is being guarded` };
     const h = findListing(list, demoCoin(d, coin))!;
     const why = watched

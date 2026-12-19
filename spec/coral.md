@@ -310,6 +310,7 @@ whose layout the guard can decode, such as Pyth, which is a validator change.
 | Transaction | Signers | Notes |
 |---|---|---|
 | Demo deploy | operator | mint 3 test coins; mint 7 feed NFTs (seed-gated); lock each feed with its datum at the operator's enterprise address |
+| Demo add stables | operator | mint test USDC and USDT under the same coin policy; mint 4 feed NFTs under a second, seed-gated feed policy (the first is one-shot); Charli3-style feeds to the operator's feed address, Orcfax-style ones to the second feed key's address; they share the first set's Orcfax ADA/USD feed |
 | Feeds split | operator | move the four Orcfax-style feeds to a second key's enterprise address (once) |
 | Feed update | operator; second feed key | each key spends and re-creates the feeds it holds with a new datum |
 | Setup | owner | launch the members Settings (spends seed A); park the wallet script as a reference script |

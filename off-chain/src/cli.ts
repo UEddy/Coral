@@ -7,12 +7,13 @@
 //   addresses [network]            deployed script hashes, policy IDs and addresses (Markdown)
 //   stables [mainnet|preprod]      the vetted stablecoins an owner may guard, and each coin's checks
 //   demo-deploy                    mint the test coins and create the demo feeds (operator)
-//   market <usda> <djed> <usdm> [ada]   publish USD prices to the demo feeds this key holds (each feed key)
+//   demo-add-stables               add demo USDC and USDT and their two feeds each (operator, once)
+//   market <usda> <djed> <usdm> [ada] [usdc] [usdt]   publish USD prices to the demo feeds this key holds (each feed key)
 //   feeds-split <address> [usda djed usdm]   move the Orcfax-style feeds to a second key (operator)
 //   fund <address> [usda djed usdm ada]       send demo coins (0 by default) and ADA (10 by default) (operator)
 //   wallet-create <usda> <djed>    create a guarded wallet and deposit (owner)
 //   keeper [--loop]                run the keeper once, or once per 20 s
-//   withdraw <USDA|DJED|USDM> <amount>  owner withdrawal
+//   withdraw <USDA|DJED|USDM|USDC|USDT> <amount>  owner withdrawal
 
 import type { BuiltTx } from "@meshsdk/core";
 import { deserializeAddress, serializeRewardAddress } from "@meshsdk/core";
@@ -26,8 +27,11 @@ import {
   DEMO_SCALE,
   type DemoCoin,
   demoCoin,
+  demoCoinIds,
   demoPricedAsset,
+  addDemoStables,
   deployDemo,
+  deployedCoins,
   fetchDemoFeeds,
   splitDemoFeeds,
   fetchWallet,
@@ -134,7 +138,7 @@ function printAddresses(network: string) {
 
 /** The preprod list, built from the demo coins on record. */
 function demoStables(d: Parameters<typeof demoCoin>[0]): StableList {
-  return preprodDemoStables({ USDA: demoCoin(d, "USDA"), DJED: demoCoin(d, "DJED"), USDM: demoCoin(d, "USDM") });
+  return preprodDemoStables(demoCoinIds(d));
 }
 
 /** The vetted list and each coin's checks, from the list and deployments/<network>.json alone. */
@@ -271,6 +275,19 @@ async function main() {
       return;
     }
 
+    case "demo-add-stables": {
+      const d = needDemo();
+      const { deployment, built } = await addDemoStables(ctx, wallet, d, {
+        market: CALM_MARKET,
+        now: await chainTime(provider),
+        supply: 1_000_000_000n * DEMO_SCALE,
+      });
+      await submit(built, "demo-add-stables");
+      saveDeployment(env.network, { ...dep, demo: deployment });
+      console.log(`Demo USDC and USDT added; saved deployments/${env.network}.json`);
+      return;
+    }
+
     case "market": {
       const d = needDemo();
       const market: Market = {
@@ -278,6 +295,8 @@ async function main() {
         DJED: price(args[1]),
         USDM: price(args[2]),
         ADA: args[3] ? price(args[3]) : CALM_MARKET.ADA,
+        USDC: args[4] ? price(args[4]) : CALM_MARKET.USDC,
+        USDT: args[5] ? price(args[5]) : CALM_MARKET.USDT,
       };
       await submit(await updateDemoFeeds(ctx, wallet, d, { market, now: await chainTime(provider) }), "market");
       return;
@@ -287,7 +306,7 @@ async function main() {
       const d = needDemo();
       const [to, ...ps] = args;
       if (!to) throw new Error("usage: feeds-split <second key's address> [usda djed usdm, 1 by default]");
-      const market: Market = { USDA: price(ps[0] ?? "1"), DJED: price(ps[1] ?? "1"), USDM: price(ps[2] ?? "1"), ADA: CALM_MARKET.ADA };
+      const market: Market = { ...CALM_MARKET, USDA: price(ps[0] ?? "1"), DJED: price(ps[1] ?? "1"), USDM: price(ps[2] ?? "1") };
       const { deployment, built } = await splitDemoFeeds(ctx, wallet, d, deserializeAddress(to).pubKeyHash, {
         market,
         now: await chainTime(provider),
@@ -301,10 +320,12 @@ async function main() {
     case "fund": {
       const d = needDemo();
       const [to, ...qs] = args;
-      if (!to) throw new Error("usage: fund <address> [usda djed usdm, 0 by default] [ada, 10 by default]");
+      if (!to) throw new Error("usage: fund <address> [usda djed usdm, 0 by default] [ada, 10 by default] [usdc usdt, 0 by default]");
+      // Arguments: usda djed usdm ada usdc usdt; ADA keeps its old fourth place.
+      const coinArg: Record<DemoCoin, string | undefined> = { USDA: qs[0], DJED: qs[1], USDM: qs[2], USDC: qs[4], USDT: qs[5] };
       const value = [
         { unit: "lovelace", quantity: amount(qs[3] ?? "10").toString() },
-        ...DEMO_COINS.map((c, i) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(qs[i] ?? "0").toString() })),
+        ...deployedCoins(d).map((c) => ({ unit: demoCoin(d, c).policy + demoCoin(d, c).name, quantity: amount(coinArg[c] ?? "0").toString() })),
       ].filter((a) => a.quantity !== "0");
       await submit(await sendCoins(ctx, wallet, to, value), "fund");
       return;
@@ -385,7 +406,7 @@ async function main() {
       const spec = needWallet();
       const d = needDemo();
       const coin = args[0] as DemoCoin;
-      if (!DEMO_COINS.includes(coin)) throw new Error("usage: withdraw <USDA|DJED|USDM> <amount>");
+      if (!DEMO_COINS.includes(coin)) throw new Error("usage: withdraw <USDA|DJED|USDM|USDC|USDT> <amount>");
       const a = demoCoin(d, coin);
       const t = await chainTime(provider);
       await submit(

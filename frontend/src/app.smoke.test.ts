@@ -46,12 +46,12 @@ afterAll(async () => {
 });
 
 /** Open the app with the chain provider unreachable, and collect uncaught errors. */
-async function open(width: number, height: number): Promise<{ page: Page; errors: string[] }> {
+async function open(width: number, height: number, path = ""): Promise<{ page: Page; errors: string[] }> {
   const page = await browser!.newPage({ viewport: { width, height } });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route(/koios|blockfrost/, (r) => r.abort());
-  await page.goto(url);
+  await page.goto(new URL(path, url).href);
   await page.getByRole("heading", { level: 1 }).waitFor();
   return { page, errors };
 }
@@ -110,7 +110,7 @@ describe("the built web app", () => {
 
   it("offers only the payout coins the vetted list allows, and says what is wrong with a choice", async (t) => {
     if (!browser) return t.skip();
-    const { page, errors } = await open(1400, 900);
+    const { page, errors } = await open(1400, 900, "app");
     const form = page.locator(".guard-form");
     await form.scrollIntoViewIfNeeded();
     const payout = form.getByRole("group", { name: "Paid out in" });
@@ -128,11 +128,25 @@ describe("the built web app", () => {
     await page.close();
   }, 60_000);
 
-  it("fits a phone screen without sideways scrolling", async (t) => {
+  it("fits a phone screen without sideways scrolling, on both pages", async (t) => {
     if (!browser) return t.skip();
-    const { page, errors } = await open(390, 844);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    for (const path of ["", "app"]) {
+      const { page, errors } = await open(390, 844, path);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await page.close();
+    }
+  }, 60_000);
+
+  it("moves from the landing page to the app and back without a reload", async (t) => {
+    if (!browser) return t.skip();
+    const { page, errors } = await open(1400, 900);
+    await page.locator(".hero").getByRole("link", { name: "Get started" }).click();
+    await page.locator(".guard-form").waitFor();
+    expect(new URL(page.url()).pathname).toBe("/app");
+    await page.goBack();
+    await page.locator("ol.run").first().waitFor();
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

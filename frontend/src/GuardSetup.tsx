@@ -31,7 +31,6 @@ import {
   formDeposit,
   formProblems,
   type GuardForm,
-  HAVEN_LINE,
   havenOptions,
   parseDollars,
   SHARES,
@@ -78,8 +77,18 @@ const lineText = (m: MySetup) => {
   return t ? `$${(Number(t.num) / Number(t.den)).toFixed(3).replace(/0$/, "")}` : "";
 };
 
-export function GuardSetup({ connection, onReady }: { connection: Connection; onReady: (m: MySetup) => void }) {
-  const { installed, conn, connect, error: connectError } = connection;
+export function GuardSetup({
+  connection,
+  onReady,
+  onStage,
+  onConnectStep,
+}: {
+  connection: Connection;
+  onReady: (m: MySetup) => void;
+  onStage?: (stage: "terms" | "sign") => void;
+  onConnectStep?: () => void;
+}) {
+  const { installed, conn, error: connectError } = connection;
   const d = deployment.demo;
   const [form, setForm] = useState<GuardForm>(DEFAULT_FORM);
   const [utxos, setUtxos] = useState<UTxO[] | null>(null);
@@ -242,25 +251,27 @@ export function GuardSetup({ connection, onReady }: { connection: Connection; on
   const started = !!mine && !done;
   const editable = !mine && !busy;
 
-  return (
-    <div className="guard">
-      <form
-        className="panel guard-form"
-        aria-labelledby="guard-form-title"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (conn && (started || !problems.length)) run();
-        }}
-      >
-        <h3 id="guard-form-title">Guard my wallet</h3>
-        {mine ? (
+  const signing = busy || started || done;
+  useEffect(() => onStage?.(signing ? "sign" : "terms"), [signing, onStage]);
+  const walletAddress = done ? guardedWalletScripts(mine!.spec).walletAddress : "";
+
+  if (signing) {
+    return (
+      <div className="panel focus-panel guard-steps" aria-live="polite">
+        <h2 className="focus-title">{done ? "Your wallet is guarded" : busy ? `Sign in ${conn?.name ?? "your wallet"}` : "Finish setting up"}</h2>
+        <p className="focus-sub">
+          {done
+            ? "Coral now watches it. When both price sources cross your line, a keeper can act."
+            : "Each step waits for the one before it to reach a block, up to a minute."}
+        </p>
+        {done && mine ? (
           <dl className="guard-summary">
             <div>
-              <dt>Coins guarded</dt>
+              <dt>Guarding</dt>
               <dd>{mine.spec.config.watched.map(coinName).join(", ")}</dd>
             </div>
             <div>
-              <dt>Depeg line</dt>
+              <dt>Line</dt>
               <dd>{lineText(mine)}</dd>
             </div>
             <div>
@@ -268,228 +279,191 @@ export function GuardSetup({ connection, onReady }: { connection: Connection; on
               <dd>{mine.spec.config.floorBps / 100}% of the line</dd>
             </div>
             <div>
-              <dt>Payout coin</dt>
+              <dt>Paid in</dt>
               <dd>{mine.spec.config.havens.map(coinName).join(", ")}</dd>
-            </div>
-            <div>
-              <dt>Share per 10 minutes</dt>
-              <dd>{mine.spec.config.fillBps / 100}%</dd>
             </div>
           </dl>
         ) : (
-          <fieldset className="guard-fieldset" disabled={!editable}>
-            <legend>Coins to guard</legend>
-            <div className="guard-coins">
-              {DEMO_COINS.map((c) => {
-                const on = form.watched.includes(c);
-                return (
-                  <div key={c} className={`guard-coin ${on ? "on" : ""}`}>
-                    <button type="button" className="chip" aria-pressed={on} onClick={() => toggleCoin(c)}>
-                      {c}
-                    </button>
-                    {on && (
-                      <label className="guard-deposit">
-                        <span>Deposit</span>
-                        <input
-                          inputMode="decimal"
-                          placeholder="0"
-                          value={form.deposit[c] ?? ""}
-                          onChange={(e) => set({ deposit: { ...form.deposit, [c]: e.target.value } })}
-                          aria-describedby={`held-${c}`}
-                        />
-                        <small id={`held-${c}`}>{conn ? `You hold ${units(held.coin(c))}` : "Optional"}</small>
-                      </label>
-                    )}
+          <ol className="steps">
+            {shownSteps.map((st) => {
+              const state = steps[st.id]?.state ?? "todo";
+              const tx = steps[st.id]?.tx;
+              return (
+                <li key={st.id} className={`step ${state}`}>
+                  <span className="step-mark" aria-hidden="true" />
+                  <div>
+                    <strong>{st.title}</strong>
+                    <span className="step-state">
+                      {state === "sign" ? "Waiting for your signature" : state === "wait" ? "Waiting for the block" : state === "done" ? "Done" : ""}
+                      {tx && (
+                        <>
+                          {" "}
+                          <a href={explorer(tx)} target="_blank" rel="noreferrer">
+                            {tx.slice(0, 8)}…{tx.slice(-4)}
+                          </a>
+                        </>
+                      )}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-
-            <div className="guard-grid">
-              <label className="guard-field line">
-                <span>Depeg line</span>
-                <span className="dollar">
-                  $<input inputMode="decimal" value={form.line} onChange={(e) => set({ line: e.target.value })} />
-                </span>
-                <small>Coral arms when both sources are at or below it.</small>
-              </label>
-              <label className="guard-field">
-                <span>Floor</span>
-                <span className="dollar">
-                  $<input inputMode="decimal" value={form.floor} onChange={(e) => set({ floor: e.target.value })} />
-                </span>
-                <small>
-                  Below it Coral stops selling and you decide.
-                  {floorShare !== null && floorShare > 0 && floorShare < 100 ? ` ${floorShare}% of the line.` : ""}
-                </small>
-              </label>
-            </div>
-
-            <div className="guard-choice">
-              <span className="guard-label" id="haven-label">
-                Paid out in
-              </span>
-              <div className="toggle" role="group" aria-labelledby="haven-label">
-                {havens.map((o) => (
-                  <button
-                    key={o.coin}
-                    type="button"
-                    aria-pressed={form.haven === o.coin}
-                    disabled={!!o.refused}
-                    title={o.refused}
-                    onClick={() => set({ haven: o.coin })}
-                  >
-                    {o.coin}
-                  </button>
-                ))}
-              </div>
-              <small>
-                {havens
-                  .filter((o) => o.refused && !form.watched.includes(o.coin))
-                  .map((o) => `${o.coin} is not offered: ${o.refused}.`)
-                  .join(" ") || `Healthy while both sources put it at $${HAVEN_LINE} or more.`}
-              </small>
-            </div>
-
-            <div className="guard-choice">
-              <span className="guard-label" id="share-label">
-                Most a keeper may swap per 10 minutes
-              </span>
-              <div className="toggle" role="group" aria-labelledby="share-label">
-                {SHARES.map((s) => (
-                  <button key={s} type="button" aria-pressed={form.share === s} onClick={() => set({ share: s })}>
-                    {s / 100}%
-                  </button>
-                ))}
-              </div>
-              <small>Of each guarded coin's balance. Smaller slices sell less into a falling pool at once.</small>
-            </div>
-          </fieldset>
+                </li>
+              );
+            })}
+          </ol>
         )}
-
-        <p className="guard-payto">
-          {conn ? (
-            <>
-              Payouts go to <b>{`${conn.address.slice(0, 16)}…${conn.address.slice(-6)}`}</b>, the address you connected.
-            </>
-          ) : (
-            "Payouts go to the address you connect."
-          )}
-        </p>
-
-        {!mine && problems.length > 0 && (
-          <ul className="guard-problems" aria-live="polite">
-            {problems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        )}
-
-        {!conn ? (
-          installed.length ? (
-            <div className="row">
-              {installed.map((w) => (
-                <button key={w.id} type="button" className="button" onClick={() => connect(w.id, w.name)}>
-                  Connect {w.name}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="note">Install a CIP-30 wallet (Eternl or Lace) set to preprod to set up a guarded wallet of your own.</p>
-          )
-        ) : done ? null : (
-          <div className="row">
-            <button type="submit" className="button" disabled={busy || short || (!started && problems.length > 0)}>
-              {busy ? "Working…" : started ? "Continue setup" : "Guard my wallet"}
+        {error && <p className="status error">{error}</p>}
+        {started && !busy && (
+          <div className="focus-actions">
+            <button type="button" className="button" onClick={() => conn && run()} disabled={!conn}>
+              Continue setup
             </button>
-            {started && !busy && (
-              <button type="button" className="button quiet" onClick={startOver}>
-                Start over
-              </button>
-            )}
+            <button type="button" className="button quiet" onClick={startOver}>
+              Start over
+            </button>
           </div>
         )}
-        {connectError && <p className="status error">{connectError}</p>}
-        {short && (
-          <p className="status error">
-            This needs about 85 test ADA and {conn?.name} holds {units(held.ada)}. Get more from the{" "}
-            <a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">
-              preprod faucet
+        {done && (
+          <p className="focus-foot">
+            <a href={`https://preprod.cardanoscan.io/address/${walletAddress}`} target="_blank" rel="noreferrer">
+              View the wallet on Cardanoscan
             </a>
-            .
-          </p>
-        )}
-      </form>
-
-      <div className="panel guard-steps" aria-live="polite">
-        <h3>{done ? "Your wallet is guarded" : `${shownSteps.length === 4 ? "Four" : "Three"} signatures, in order`}</h3>
-        {done ? (
-          <p className="note">
-            Coral now watches it with the demo feeds. When they cross your line, any keeper can act on it, including you, in
-            the panel above.
-          </p>
-        ) : (
-          <>
-            <p className="cost">
-              <b>About 82 test ADA in all.</b> About 69 of it stays on chain for good with the two parked scripts, 5 stays in
-              the wallet, and 4 pays two stake deposits.
-            </p>
-            <p className="note">
-            Your wallet asks you to sign each one. Each waits for the one before it to reach a block, about 20 seconds to a
-            minute on preprod. If you stop part-way, this browser remembers where.
-            </p>
-          </>
-        )}
-        <ol className="steps">
-          {shownSteps.map((s) => {
-            const st = steps[s.id]?.state ?? "todo";
-            const tx = steps[s.id]?.tx;
-            return (
-              <li key={s.id} className={`step ${st}`}>
-                <span className="step-mark" aria-hidden="true" />
-                <div>
-                  <strong>{s.title}</strong>
-                  <span>{s.detail}</span>
-                  <span className="step-state">
-                    {st === "sign" ? `Sign in ${conn?.name ?? "your wallet"}…` : st === "wait" ? "Waiting for the block…" : st === "done" ? "Done" : ""}
-                    {tx && (
-                      <>
-                        {" "}
-                        <a href={explorer(tx)} target="_blank" rel="noreferrer">
-                          {tx.slice(0, 8)}…{tx.slice(-4)}
-                        </a>
-                      </>
-                    )}
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-        {error && <p className="status error">{error}</p>}
-        {done ? (
-          <p className="note">
-            Wallet script{" "}
-            <a
-              href={`https://preprod.cardanoscan.io/address/${guardedWalletScripts(mine!.spec).walletAddress}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {guardedWalletScripts(mine!.spec).walletAddress.slice(0, 20)}…
-            </a>
-            . Its details stay in this browser: clearing site data loses the app's link to it, not the wallet.
-          </p>
-        ) : (
-          <p className="note">
-            Demo coins come from the operator: ask for some in a{" "}
-            <a href="https://github.com/UEddy/Coral/issues" target="_blank" rel="noreferrer">
-              GitHub issue
-            </a>
-            .
           </p>
         )}
       </div>
-    </div>
+    );
+  }
+
+  return (
+    <form
+      className="panel focus-panel guard-form"
+      aria-labelledby="guard-form-title"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (conn && (started || !problems.length)) run();
+      }}
+    >
+      <h2 id="guard-form-title" className="focus-title">
+        Set your terms
+      </h2>
+      <p className="focus-sub">Coral swaps a coin out when both price sources put it at or below your line.</p>
+      <fieldset className="guard-fieldset" disabled={!editable}>
+        <legend className="sr-only">Guard my wallet</legend>
+        <div className="guard-choice">
+          <span className="guard-label" id="coins-label">
+            Coins to guard
+          </span>
+          <div className="guard-coins" role="group" aria-labelledby="coins-label">
+            {DEMO_COINS.map((c) => {
+              const on = form.watched.includes(c);
+              return (
+                <div key={c} className={`guard-coin ${on ? "on" : ""}`}>
+                  <button type="button" className="chip" aria-pressed={on} onClick={() => toggleCoin(c)}>
+                    {c}
+                  </button>
+                  {on && (
+                    <label className="guard-deposit">
+                      <span>Deposit</span>
+                      <input
+                        inputMode="decimal"
+                        placeholder="0"
+                        value={form.deposit[c] ?? ""}
+                        onChange={(e) => set({ deposit: { ...form.deposit, [c]: e.target.value } })}
+                        aria-describedby={conn ? `held-${c}` : undefined}
+                      />
+                      {conn && <small id={`held-${c}`}>You hold {units(held.coin(c))}</small>}
+                    </label>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="guard-grid">
+          <label className="guard-field line">
+            <span>Depeg line</span>
+            <span className="dollar">
+              $<input inputMode="decimal" value={form.line} onChange={(e) => set({ line: e.target.value })} />
+            </span>
+          </label>
+          <label className="guard-field">
+            <span>Floor</span>
+            <span className="dollar">
+              $<input inputMode="decimal" value={form.floor} onChange={(e) => set({ floor: e.target.value })} />
+            </span>
+            {floorShare !== null && floorShare > 0 && floorShare < 100 && <small>{floorShare}% of the line</small>}
+          </label>
+        </div>
+
+        <div className="guard-choice">
+          <span className="guard-label" id="haven-label">
+            Paid out in
+          </span>
+          <div className="toggle" role="group" aria-labelledby="haven-label">
+            {havens.map((o) => (
+              <button
+                key={o.coin}
+                type="button"
+                aria-pressed={form.haven === o.coin}
+                disabled={!!o.refused}
+                title={o.refused}
+                onClick={() => set({ haven: o.coin })}
+              >
+                {o.coin}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="guard-choice">
+          <span className="guard-label" id="share-label">
+            Most a keeper may swap per 10 minutes
+          </span>
+          <div className="toggle" role="group" aria-labelledby="share-label">
+            {SHARES.map((sh) => (
+              <button key={sh} type="button" aria-pressed={form.share === sh} onClick={() => set({ share: sh })}>
+                {sh / 100}%
+              </button>
+            ))}
+          </div>
+        </div>
+      </fieldset>
+
+      {!mine && problems.length > 0 && (
+        <ul className="guard-problems" aria-live="polite">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="focus-footer">
+        <p className="cost-line">
+          About 82 test ADA, most of it locked for good. You sign {shownSteps.length === 4 ? "four" : "three"} times.
+        </p>
+        {conn ? (
+          <button type="submit" className="button wide" disabled={busy || short || problems.length > 0}>
+            Guard my wallet
+          </button>
+        ) : (
+          <>
+            <button type="button" className="button wide" onClick={onConnectStep}>
+              Connect a wallet
+            </button>
+            {!installed.length && <p className="focus-note">No wallet in this browser yet. Install Eternl or Lace, set to preprod.</p>}
+          </>
+        )}
+      </div>
+      {connectError && <p className="status error">{connectError}</p>}
+      {short && (
+        <p className="status error">
+          This needs about 85 test ADA and {conn?.name} holds {units(held.ada)}. Get more from the{" "}
+          <a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">
+            preprod faucet
+          </a>
+          .
+        </p>
+      )}
+    </form>
   );
 }
 

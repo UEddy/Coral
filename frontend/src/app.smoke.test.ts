@@ -111,6 +111,9 @@ describe("the built web app", () => {
   it("offers only the payout coins the vetted list allows, and says what is wrong with a choice", async (t) => {
     if (!browser) return t.skip();
     const { page, errors } = await open(1400, 900, "app");
+    // With no wallet the app opens on connecting one; the terms can be set first.
+    await page.getByRole("heading", { name: "Connect a wallet" }).waitFor();
+    await page.getByRole("button", { name: "Set your terms first" }).click();
     const form = page.locator(".guard-form");
     await form.scrollIntoViewIfNeeded();
     const payout = form.getByRole("group", { name: "Paid out in" });
@@ -122,7 +125,7 @@ describe("the built web app", () => {
     await form.getByLabel("Floor").fill("0.99");
     await form.getByText("Set the floor below the depeg line.").waitFor();
     // With no wallet installed it says what to install, and offers no button to sign with.
-    await form.getByText(/Install a CIP-30 wallet/).waitFor();
+    await form.getByText(/Install Eternl or Lace/).waitFor();
     expect(await form.getByRole("button", { name: "Guard my wallet" }).count()).toBe(0);
     expect(errors).toEqual([]);
     await page.close();
@@ -142,8 +145,11 @@ describe("the built web app", () => {
   it("moves from the landing page to the app and back without a reload", async (t) => {
     if (!browser) return t.skip();
     const { page, errors } = await open(1400, 900);
+    // Connect wallet is in the header on every page.
+    expect(await page.locator(".topbar").getByRole("button", { name: "Connect wallet" }).count()).toBe(1);
     await page.locator(".hero").getByRole("link", { name: "Get started" }).click();
-    await page.locator(".guard-form").waitFor();
+    await page.getByRole("heading", { name: "Connect a wallet" }).waitFor();
+    expect(await page.locator(".topbar").getByRole("button", { name: "Connect wallet" }).count()).toBe(1);
     expect(new URL(page.url()).pathname).toBe("/app");
     await page.goBack();
     await page.locator("ol.run").first().waitFor();

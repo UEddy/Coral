@@ -165,3 +165,35 @@ export function formDeposit(d: DemoDeployment, f: GuardForm) {
     return [{ unit: a.policy + a.name, quantity: q.toString() }];
   });
 }
+
+/** Amounts typed on the Add coins screen, by coin, as whole coins. */
+export type AddCoinsForm = Partial<Record<DemoCoin, string>>;
+
+/**
+ * What stops an Add coins deposit, as sentences for the owner. Only the coins
+ * the wallet guards can go in: its deposit allow-list refuses anything else.
+ */
+export function addCoinsProblems(guarded: DemoCoin[], f: AddCoinsForm, held: (c: DemoCoin) => bigint): string[] {
+  const out: string[] = [];
+  let any = false;
+  for (const c of guarded) {
+    const s = f[c] ?? "";
+    if (!s.trim()) continue;
+    const q = coinQuantity(s);
+    if (q === null) out.push(`Enter the ${c} amount as a number of coins.`);
+    else if (q > held(c)) out.push(`You hold ${(Number(held(c)) / 1e6).toLocaleString("en-US")} ${c}, less than that.`);
+    else if (q > 0n) any = true;
+  }
+  if (!any && !out.length) out.push("Enter an amount to add.");
+  return out;
+}
+
+/** The deposit an Add coins form makes, as asset quantities. */
+export function addCoinsDeposit(d: DemoDeployment, guarded: DemoCoin[], f: AddCoinsForm) {
+  return guarded.flatMap((c) => {
+    const q = coinQuantity(f[c] ?? "");
+    if (!q) return [];
+    const a = demoCoin(d, c);
+    return [{ unit: a.policy + a.name, quantity: q.toString() }];
+  });
+}

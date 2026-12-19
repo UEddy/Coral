@@ -82,11 +82,14 @@ export function GuardSetup({
   onReady,
   onStage,
   onConnectStep,
+  onAddCoins,
 }: {
   connection: Connection;
   onReady: (m: MySetup) => void;
   onStage?: (stage: "terms" | "sign") => void;
   onConnectStep?: () => void;
+  /** Opens the Add coins screen for a finished wallet. */
+  onAddCoins?: () => void;
 }) {
   const { installed, conn, error: connectError } = connection;
   const d = deployment.demo;
@@ -319,6 +322,13 @@ export function GuardSetup({
             </button>
             <button type="button" className="button quiet" onClick={startOver}>
               Start over
+            </button>
+          </div>
+        )}
+        {done && onAddCoins && (
+          <div className="focus-actions">
+            <button type="button" className="button" onClick={onAddCoins}>
+              Add coins
             </button>
           </div>
         )}

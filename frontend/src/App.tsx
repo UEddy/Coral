@@ -184,7 +184,7 @@ export function App() {
             <ol className="stepper" aria-label="Progress">
               {(["connect", "terms", "sign"] as const).map((st, i) => {
                 const order = ["connect", "terms", "sign"].indexOf(screen);
-                const state = (conn && st === "connect") || i < order ? "done" : st === screen ? "current" : "";
+                const state = st === screen ? "current" : st === "connect" ? (conn ? "done" : "") : i < order ? "done" : "";
                 return (
                   <li key={st} className={state} aria-current={st === screen ? "step" : undefined}>
                     <span className="stepper-mark" aria-hidden="true" />
@@ -462,26 +462,33 @@ export function App() {
       )}
 
       <footer>
-        <div className="shell footer-inner">
-          <div>
-            <h2>Coral</h2>
-            <p>
-              Hackathon code for the Cardano DevX Hackathon 2026. Unaudited, running on preprod only. Do not hold real value in
-              it.
-            </p>
-            <p>
-              <a href="https://github.com/UEddy/Coral">Source on GitHub</a>
-            </p>
+        {onApp ? (
+          <div className="shell footer-inner">
+            <span>Unaudited, preprod only. Do not hold real value in it.</span>
+            <a href="https://github.com/UEddy/Coral">Source on GitHub</a>
           </div>
-          <div>
-            <h2>Built with</h2>
-            <ul>
-              <li>contracts-library: the smart wallet, Settings and withdraw-0 conventions Coral plugs into</li>
-              <li>cardano-init, Aiken, MeshJS and Yaci DevKit</li>
-              <li>Koios or Blockfrost for chain data; price histories from Coinbase, Bitstamp and CoinGecko</li>
-            </ul>
+        ) : (
+          <div className="shell footer-inner">
+            <div>
+              <h2>Coral</h2>
+              <p>
+                Hackathon code for the Cardano DevX Hackathon 2026. Unaudited, running on preprod only. Do not hold real value
+                in it.
+              </p>
+              <p>
+                <a href="https://github.com/UEddy/Coral">Source on GitHub</a>
+              </p>
+            </div>
+            <div>
+              <h2>Built with</h2>
+              <ul>
+                <li>contracts-library: the smart wallet, Settings and withdraw-0 conventions Coral plugs into</li>
+                <li>cardano-init, Aiken, MeshJS and Yaci DevKit</li>
+                <li>Koios or Blockfrost for chain data; price histories from Coinbase, Bitstamp and CoinGecko</li>
+              </ul>
+            </div>
           </div>
-        </div>
+        )}
       </footer>
     </>
   );

@@ -455,6 +455,7 @@ a:hover {
 .track .water {
   position: absolute;
   inset: 0 auto 0 0;
+  overflow: hidden;
   border-radius: 999px;
   background: linear-gradient(90deg, rgba(124, 196, 196, 0.55), var(--deep-tide));
   transition: width 600ms ease;
@@ -1902,5 +1903,473 @@ footer ul {
   }
   .hero h1 {
     font-size: 2.6rem;
+  }
+}
+
+/* ---------------------------------------------------------------- dark buttons */
+
+.button.on-dark {
+  background: var(--deep-text);
+  border-color: var(--deep-text);
+  color: var(--deep);
+}
+
+.button.on-dark:hover {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+.button.quiet.on-dark {
+  background: transparent;
+  color: var(--deep-text);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.button.quiet.on-dark:hover {
+  border-color: var(--deep-text);
+}
+
+/* ---------------------------------------------------------------- closing call */
+
+.cta-band {
+  position: relative;
+  overflow: hidden;
+  background: var(--deep);
+  color: var(--deep-text);
+  padding: clamp(5rem, 11vw, 8rem) 0 clamp(3.5rem, 8vw, 5.5rem);
+}
+
+.cta-wave {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: clamp(3rem, 7vw, 5rem);
+  transform: scaleY(-1);
+}
+
+.cta-wave path {
+  fill: var(--paper);
+}
+
+.cta-wave path + path {
+  fill: color-mix(in srgb, var(--paper) 35%, transparent);
+}
+
+.cta-inner {
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+.cta-inner h2 {
+  font-size: clamp(2.1rem, 4.6vw, 3.4rem);
+  font-weight: 600;
+  font-stretch: 82%;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin: 0;
+  max-width: 16ch;
+}
+
+.cta-inner p {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--deep-muted);
+  font-size: 1.0625rem;
+}
+
+.cta-inner .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.page-landing + footer {
+  border-top: 0;
+}
+
+/* ---------------------------------------------------------------- get started page */
+
+.app-head {
+  padding: clamp(2.5rem, 6vw, 4.5rem) 0 0;
+}
+
+.app-head h1 {
+  font-size: clamp(2.3rem, 4.8vw, 3.6rem);
+  font-weight: 600;
+  font-stretch: 82%;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin: 0 0 1rem;
+  max-width: 16ch;
+}
+
+.app-head .lede {
+  margin: 0 0 2.25rem;
+  max-width: 54ch;
+  color: var(--slate);
+  font-size: 1.125rem;
+}
+
+.setup-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: setup;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.setup-steps li {
+  counter-increment: setup;
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 1.4rem 1.5rem 1.5rem;
+}
+
+.setup-steps li + li {
+  border-left: 1px solid var(--rule);
+}
+
+.setup-steps li::before {
+  content: counter(setup);
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--slate);
+  margin-bottom: 0.5rem;
+}
+
+.setup-steps li.current::before {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  animation: current-ring 2.6s ease-out infinite;
+}
+
+.setup-steps li.done::before {
+  content: "\2713";
+  border-color: var(--tide);
+  background: var(--tide);
+  color: var(--surface);
+}
+
+/* A progress rule across the top of the step that is next. */
+.setup-steps li.current::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--ink);
+  transform-origin: left;
+  animation: rule-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s both;
+}
+
+@keyframes current-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(11, 36, 48, 0.28);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(11, 36, 48, 0);
+  }
+}
+
+@keyframes rule-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.setup-steps h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.setup-steps p {
+  margin: 0;
+  color: var(--slate);
+  font-size: 0.9375rem;
+}
+
+.setup-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.setup-ok {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tide-ink);
+  overflow-wrap: anywhere;
+}
+
+.setup-note {
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+.setup-error {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+  color: var(--signal-ink);
+}
+
+@media (max-width: 48rem) {
+  .setup-steps {
+    grid-template-columns: 1fr;
+  }
+  .setup-steps li + li {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+/* ---------------------------------------------------------------- motion
+   One load sequence for each page, one reveal as sections come into view, and
+   a slow tide in the water. Reduced motion turns all of it off (see the top). */
+
+.page {
+  animation: page-in 0.45s ease both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+@keyframes sheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  60%,
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(-600px);
+  }
+}
+
+/* Landing: the words rise in, then the board, then the water fills to each price. */
+.intro > * {
+  animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.intro > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.intro > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+.intro > :nth-child(4) {
+  animation-delay: 0.24s;
+}
+
+.intro-board {
+  animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.18s both;
+}
+
+.intro-board .gauge {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 0.35s;
+}
+
+.intro-board .gauge .water {
+  transform-origin: left;
+  animation: fill 1.4s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  animation-delay: 0.55s;
+}
+
+.intro-board .gauge .mark.line,
+.intro-board .gauge .tick {
+  animation: drop 0.5s ease-out both;
+  animation-delay: 1.2s;
+}
+
+.intro-board .gauge:nth-child(3) {
+  animation-delay: 0.45s;
+}
+.intro-board .gauge:nth-child(3) .water {
+  animation-delay: 0.7s;
+}
+.intro-board .gauge:nth-child(3) .mark.line,
+.intro-board .gauge:nth-child(3) .tick {
+  animation-delay: 1.35s;
+}
+
+.intro-board .gauge:nth-child(4) {
+  animation-delay: 0.55s;
+}
+.intro-board .gauge:nth-child(4) .water {
+  animation-delay: 0.85s;
+}
+.intro-board .gauge:nth-child(4) .mark.line,
+.intro-board .gauge:nth-child(4) .tick {
+  animation-delay: 1.5s;
+}
+
+/* The tide: a slow light moving along the water, as on a gauge glass. */
+.track .water::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+  animation: sheen 5.5s ease-in-out 2s infinite;
+}
+
+.gauge.is-below .track .water::after {
+  animation-duration: 2.8s;
+}
+
+/* The closing band's waterline drifts. */
+.cta-wave path {
+  animation: drift 14s linear infinite;
+}
+
+.cta-wave path + path {
+  animation-duration: 22s;
+  animation-direction: reverse;
+}
+
+/* Get started: the three steps come in one after another. */
+.app-head > * {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.app-head > :nth-child(2) {
+  animation-delay: 0.07s;
+}
+
+.setup-steps li {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 0.15s;
+}
+
+.setup-steps li:nth-child(2) {
+  animation-delay: 0.25s;
+}
+
+.setup-steps li:nth-child(3) {
+  animation-delay: 0.35s;
+}
+
+/* Scroll reveal, only once JavaScript has said motion is on. */
+.motion [data-reveal] {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.motion [data-reveal].in {
+  opacity: 1;
+  transform: none;
+}
+
+.motion .rules[data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+.motion .rules[data-reveal] li {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.motion .rules[data-reveal].in li {
+  opacity: 1;
+  transform: none;
+}
+
+.motion .rules[data-reveal].in li:nth-child(2) {
+  transition-delay: 0.1s;
+}
+
+.motion .rules[data-reveal].in li:nth-child(3) {
+  transition-delay: 0.2s;
+}
+
+.motion .rules[data-reveal].in li:nth-child(4) {
+  transition-delay: 0.3s;
+}
+
+.motion [data-reveal] .run li {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.motion [data-reveal].in .run li {
+  opacity: 1;
+  transform: none;
+}
+
+.motion [data-reveal].in .run li:nth-child(2) { transition-delay: 0.05s; }
+.motion [data-reveal].in .run li:nth-child(3) { transition-delay: 0.1s; }
+.motion [data-reveal].in .run li:nth-child(4) { transition-delay: 0.15s; }
+.motion [data-reveal].in .run li:nth-child(5) { transition-delay: 0.2s; }
+.motion [data-reveal].in .run li:nth-child(6) { transition-delay: 0.25s; }
+.motion [data-reveal].in .run li:nth-child(7) { transition-delay: 0.3s; }
+.motion [data-reveal].in .run li:nth-child(8) { transition-delay: 0.35s; }
+.motion [data-reveal].in .run li:nth-child(9) { transition-delay: 0.4s; }
+
+/* Buttons answer a press. */
+.button {
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track .water::after {
+    display: none;
   }
 }

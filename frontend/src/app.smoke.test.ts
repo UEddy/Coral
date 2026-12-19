@@ -117,11 +117,11 @@ describe("the built web app", () => {
     const form = page.locator(".guard-form");
     await form.scrollIntoViewIfNeeded();
     const payout = form.getByRole("group", { name: "Paid out in" });
-    // USDA and DJED guarded: USDM is the only payout coin left.
-    expect(await payout.getByRole("button", { disabled: false }).allInnerTexts()).toEqual(["USDM"]);
+    // USDA and DJED guarded: USDM, USDC and USDT are the payout coins left.
+    expect(await payout.getByRole("button", { disabled: false }).allInnerTexts()).toEqual(["USDM", "USDC", "USDT"]);
     // Guard DJED alone: USDA becomes a payout coin too, and DJED cannot pay for itself.
     await form.getByRole("button", { name: "USDA", pressed: true }).click();
-    expect(await payout.getByRole("button", { disabled: false }).allInnerTexts()).toEqual(["USDA", "USDM"]);
+    expect(await payout.getByRole("button", { disabled: false }).allInnerTexts()).toEqual(["USDA", "USDM", "USDC", "USDT"]);
     await form.getByLabel("Floor").fill("0.99");
     await form.getByText("Set the floor below the depeg line.").waitFor();
     // With no wallet installed it says what to install, and offers no button to sign with.

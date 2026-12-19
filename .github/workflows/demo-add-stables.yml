@@ -1,0 +1,84 @@
+# Adds demo USDC and USDT to the preprod demo deployment, once, with the
+# operator key held as a repository secret, and commits the updated
+# deployments/preprod.json so the web app lists the two coins.
+#
+# It runs when this file lands on main, and can be run again by hand from the
+# Actions tab. If USDC and USDT are already recorded in preprod.json, it does
+# nothing. The hourly demo-feeds job then keeps their Charli3-style feeds fresh.
+#
+# Repository secret: PREPROD_OPERATOR_MNEMONIC (see demo-feeds.yml).
+
+name: demo add stables
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/demo-add-stables.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: demo-feeds
+  cancel-in-progress: false
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MNEMONIC: ${{ secrets.PREPROD_OPERATOR_MNEMONIC }}
+      CARDANO_NETWORK: preprod
+      PROVIDER: koios
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check what is needed
+        id: need
+        run: |
+          if [ -z "$MNEMONIC" ]; then
+            echo "PREPROD_OPERATOR_MNEMONIC is not set; nothing to do."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif grep -q '"extraFeedSeed"' off-chain/src/deployments/preprod.json; then
+            echo "Demo USDC and USDT are already in preprod.json; nothing to do."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: aiken-lang/setup-aiken@v1
+        if: steps.need.outputs.run == 'true'
+        with:
+          version: v1.1.24
+
+      - uses: actions/setup-node@v4
+        if: steps.need.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: off-chain/package-lock.json
+
+      - name: Build the blueprint
+        if: steps.need.outputs.run == 'true'
+        working-directory: on-chain
+        run: aiken build && cp plutus.json ../blueprint/plutus.json
+
+      - name: Add demo USDC and USDT on preprod
+        if: steps.need.outputs.run == 'true'
+        working-directory: off-chain
+        run: |
+          npm ci --no-fund --no-audit --loglevel=error
+          npm run bundle-blueprint
+          npx tsx src/cli.ts demo-add-stables
+
+      - name: Record the deployment
+        if: steps.need.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add off-chain/src/deployments/preprod.json
+          git commit -m "Add demo USDC and USDT on preprod"
+          git push origin HEAD:main

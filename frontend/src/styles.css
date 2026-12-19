@@ -1941,7 +1941,8 @@ footer ul {
 
 .cta-wave {
   position: absolute;
-  inset: 0 0 auto 0;
+  /* Overlap the band's top edge by a pixel so no dark hairline shows above the wave. */
+  inset: -1px 0 auto 0;
   width: 100%;
   height: clamp(3rem, 7vw, 5rem);
   transform: scaleY(-1);

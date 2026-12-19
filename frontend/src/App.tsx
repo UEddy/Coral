@@ -65,6 +65,12 @@ export function App() {
   const { conn, installed, connect, error: connectError } = connection;
   const onApp = page === "app";
 
+  // A shared link to a section (trycoral.vercel.app/#coins) lands on it once the page has rendered.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+  }, []);
+
   useEffect(() => {
     document.title = onApp ? "Get started: Coral" : "Coral: depeg protection for Cardano stablecoins";
   }, [onApp]);

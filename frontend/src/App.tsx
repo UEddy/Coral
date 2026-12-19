@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AddCoins } from "./AddCoins";
 import { clock, deployment, loadSnapshot, providerName, recordedDepeg, type Snapshot } from "./chain";
 import { Coins } from "./Coins";
 import { useConnection } from "./connection";
@@ -40,7 +41,9 @@ export function App() {
     return isComplete(m) ? m : null;
   });
   // The app shows one step at a time: connect, then terms, then signing.
-  const [appStep, setAppStep] = useState<"connect" | "terms">("connect");
+  const [appStep, setAppStep] = useState<"connect" | "terms" | "add">("connect");
+  // Where the app goes once a wallet connects: the terms, or back to Add coins.
+  const afterConnect = useRef<"terms" | "add">("terms");
   const [stage, setStage] = useState<"terms" | "sign">("terms");
   const spec = page === "app" && mine ? mine.spec : deployment.wallet;
 
@@ -63,12 +66,23 @@ export function App() {
 
   const { conn, installed, connect, error: connectError } = connection;
   const onApp = page === "app";
-  const screen = appStep === "connect" && !conn ? "connect" : stage === "sign" ? "sign" : "terms";
+  const screen =
+    appStep === "connect" && !conn ? "connect" : appStep === "add" && mine ? "add" : stage === "sign" ? "sign" : "terms";
 
-  // Once a wallet connects, the app moves on to the terms.
+  // Once a wallet connects, the app moves on to the terms (or back to Add coins).
   useEffect(() => {
-    if (conn) setAppStep("terms");
+    if (conn) setAppStep((s) => (s === "connect" ? afterConnect.current : s));
   }, [conn]);
+
+  const openAddCoins = () => {
+    setAppStep("add");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const leaveAddCoins = () => {
+    afterConnect.current = "terms";
+    setAppStep("terms");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   /** The header's Connect wallet: one wallet connects in place; otherwise the app's first step. */
   const connectWallet = () => {
@@ -181,18 +195,20 @@ export function App() {
         <main id="top" className="page page-app" key="app">
           <div className="flow">
             <h1 className="sr-only">Get started with Coral</h1>
-            <ol className="stepper" aria-label="Progress">
-              {(["connect", "terms", "sign"] as const).map((st, i) => {
-                const order = ["connect", "terms", "sign"].indexOf(screen);
-                const state = st === screen ? "current" : st === "connect" ? (conn ? "done" : "") : i < order ? "done" : "";
-                return (
-                  <li key={st} className={state} aria-current={st === screen ? "step" : undefined}>
-                    <span className="stepper-mark" aria-hidden="true" />
-                    {st === "connect" ? "Connect" : st === "terms" ? "Terms" : "Sign"}
-                  </li>
-                );
-              })}
-            </ol>
+            {screen !== "add" && (
+              <ol className="stepper" aria-label="Progress">
+                {(["connect", "terms", "sign"] as const).map((st, i) => {
+                  const order = ["connect", "terms", "sign"].indexOf(screen);
+                  const state = st === screen ? "current" : st === "connect" ? (conn ? "done" : "") : i < order ? "done" : "";
+                  return (
+                    <li key={st} className={state} aria-current={st === screen ? "step" : undefined}>
+                      <span className="stepper-mark" aria-hidden="true" />
+                      {st === "connect" ? "Connect" : st === "terms" ? "Terms" : "Sign"}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
 
             {screen === "connect" && (
               <section className="panel focus-panel connect-screen" aria-labelledby="connect-title">
@@ -221,14 +237,28 @@ export function App() {
               </section>
             )}
 
-            <div hidden={screen === "connect"}>
+            <div hidden={screen === "connect" || screen === "add"}>
               <GuardSetup
                 connection={connection}
                 onReady={onReady}
                 onStage={setStage}
                 onConnectStep={() => setAppStep("connect")}
+                onAddCoins={openAddCoins}
               />
             </div>
+
+            {screen === "add" && mine && (
+              <AddCoins
+                connection={connection}
+                setup={mine}
+                onAdded={refresh}
+                onBack={leaveAddCoins}
+                onConnect={() => {
+                  afterConnect.current = "add";
+                  connectWallet();
+                }}
+              />
+            )}
 
             {mine && screen === "sign" && (
               <section className="flow-after" aria-labelledby="mine-title">

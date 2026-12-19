@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { demoCoin, demoGuardConfig, preprodDeployment } from "coral-off-chain";
+import { type DemoCoin, demoCoin, demoGuardConfig, preprodDeployment } from "coral-off-chain";
 
 import {
+  addCoinsDeposit,
+  addCoinsProblems,
   coinQuantity,
   DEFAULT_FORM,
   floorBps,
@@ -35,10 +37,10 @@ describe("guard form", () => {
   });
 
   it("offers only havens the vetted list allows", () => {
-    // DJED and USDA guarded: USDM is the only coin left, and it is allowed.
-    expect(havenOptions(d, ["USDA", "DJED"]).filter((o) => !o.refused).map((o) => o.coin)).toEqual(["USDM"]);
-    // DJED guarded alone: USDA and USDM are allowed.
-    expect(havenOptions(d, ["DJED"]).filter((o) => !o.refused).map((o) => o.coin)).toEqual(["USDA", "USDM"]);
+    // DJED and USDA guarded: USDM, USDC and USDT are left, and all are allowed.
+    expect(havenOptions(d, ["USDA", "DJED"]).filter((o) => !o.refused).map((o) => o.coin)).toEqual(["USDM", "USDC", "USDT"]);
+    // DJED guarded alone: every other coin is allowed.
+    expect(havenOptions(d, ["DJED"]).filter((o) => !o.refused).map((o) => o.coin)).toEqual(["USDA", "USDM", "USDC", "USDT"]);
     expect(havenOptions(d, ["USDA"]).find((o) => o.coin === "USDA")?.refused).toBe("USDA is being guarded");
   });
 
@@ -65,5 +67,16 @@ describe("guard form", () => {
     expect(c.floorBps).toBe(8_000);
     const a = demoCoin(d, "DJED");
     expect(formDeposit(d, f)).toEqual([{ unit: a.policy + a.name, quantity: "40000000" }]);
+  });
+
+  it("adds only amounts the owner holds, for the coins the wallet guards", () => {
+    const held = (c: DemoCoin) => (c === "DJED" ? 100_000_000n : 0n);
+    expect(addCoinsProblems(["DJED", "USDA"], {}, held)).toEqual(["Enter an amount to add."]);
+    expect(addCoinsProblems(["DJED", "USDA"], { DJED: "50" }, held)).toEqual([]);
+    expect(addCoinsProblems(["DJED"], { DJED: "150" }, held)).toEqual(["You hold 100 DJED, less than that."]);
+    expect(addCoinsProblems(["DJED"], { DJED: "abc" }, held)).toEqual(["Enter the DJED amount as a number of coins."]);
+    // A coin the wallet does not guard is never deposited, whatever was typed.
+    const deposit = addCoinsDeposit(d, ["DJED"], { DJED: "1.5", USDA: "10" });
+    expect(deposit).toEqual([{ unit: demoCoin(d, "DJED").policy + demoCoin(d, "DJED").name, quantity: "1500000" }]);
   });
 });

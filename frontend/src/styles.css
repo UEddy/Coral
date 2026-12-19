@@ -2420,3 +2420,64 @@ footer ul {
     display: none;
   }
 }
+
+/* Add coins: one row per guarded coin, the amount typed at the right. */
+.add-rows {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.add-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(6rem, 9rem);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.add-row:focus-within {
+  border-color: var(--ink);
+}
+
+.add-row label {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.add-row strong {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.add-row small {
+  font-size: 0.8125rem;
+  color: var(--slate);
+}
+
+.add-row input {
+  font: inherit;
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  text-align: right;
+}
+
+.add-coins .guard-problems {
+  margin: 1rem 0 0;
+}
+
+.add-coins .status {
+  margin-top: 1rem;
+}

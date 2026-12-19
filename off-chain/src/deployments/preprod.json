@@ -7,7 +7,11 @@
       "txHash": "c63ca8a34a17b6397efdf2bff97220e4883109bad7b0737863654431b78ee482",
       "outputIndex": 0
     },
-    "feedAddressB": "addr_test1vrj3f8xkwsvc73kdzmu5u6k9jcs7yv6r3x5edf7897qe0zg7zue53"
+    "feedAddressB": "addr_test1vrj3f8xkwsvc73kdzmu5u6k9jcs7yv6r3x5edf7897qe0zg7zue53",
+    "extraFeedSeed": {
+      "txHash": "89874b5286bfcf663b032c45ee1fefcfd6aa60950545e6694eb0cd32af8fdfdf",
+      "outputIndex": 1
+    }
   },
   "wallet": {
     "networkId": 0,

@@ -14,7 +14,10 @@ import {
   type DemoDeployment,
   demoCoin,
   demoPricedAsset,
+  addDemoStables,
+  DEMO_FEEDS,
   deployDemo,
+  deployedCoins,
   depositToWallet,
   disarm,
   dropGuardFromLiveWallet,
@@ -139,7 +142,18 @@ async function refused(p: Promise<unknown>, why: string, purpose: RegExp = /with
     const now0 = await chainTime(provider);
     const demo = await deployDemo(ctx, operator.wallet, { market: CALM_MARKET, now: now0, supply: units(1_000_000) });
     await submit(demo.built);
-    const d: DemoDeployment = demo.deployment;
+
+    // ---- demo USDC and USDT, added later under a second feed policy
+    step("demo USDC and USDT, with their own feeds");
+    const added = await addDemoStables(ctx, operator.wallet, demo.deployment, {
+      market: CALM_MARKET,
+      now: await chainTime(provider),
+      supply: units(1_000_000),
+    });
+    await submit(added.built);
+    const d: DemoDeployment = added.deployment;
+    expect(deployedCoins(d)).toEqual(["USDA", "DJED", "USDM", "USDC", "USDT"]);
+    expect(Object.keys(await fetchDemoFeeds(ctx, d)).sort()).toEqual([...DEMO_FEEDS].sort());
     const USDA = demoCoin(d, "USDA");
     const DJED = demoCoin(d, "DJED");
     const USDM = demoCoin(d, "USDM");

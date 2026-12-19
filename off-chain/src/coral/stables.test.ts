@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { demoCoin, demoCoinIds, demoFeed, demoPricedAsset, demoScripts, deployedCoins, r } from "./client.js";
+
 import {
   LISTING_RULES,
   MAINNET_STABLES,
@@ -121,5 +123,35 @@ describe("vetted stablecoin list", () => {
     expect(problems.some((p) => p.startsWith("USDM: one source"))).toBe(true);
     expect(problems).toContain("USDCx does not pass the listing checks");
     expect(walletCoinProblems(demo, [coin(demo, "tUSDA").asset], [coin(demo, "tUSDA").asset])).toEqual(["tUSDA cannot be its own haven"]);
+  });
+});
+
+describe("demo USDC and USDT", () => {
+  const d = {
+    networkId: 0 as const,
+    operatorKeyHash: "06".repeat(28),
+    feedAddress: "addr_test1vqr098q37rysdwu8qa7qxsrue4rmy569n6rwfq8v2fm2uwc5v5l2q",
+    feedSeed: { txHash: "c6".repeat(32), outputIndex: 0 },
+  };
+  const added = { ...d, extraFeedSeed: { txHash: "a1".repeat(32), outputIndex: 1 } };
+
+  it("are listed only once a deployment has added them", () => {
+    expect(deployedCoins(d)).toEqual(["USDA", "DJED", "USDM"]);
+    expect(preprodDemoStables(demoCoinIds(d)).coins.map((c) => c.symbol)).toEqual(["tUSDA", "tDJED", "tUSDM"]);
+    expect(deployedCoins(added)).toEqual(["USDA", "DJED", "USDM", "USDC", "USDT"]);
+    const list = preprodDemoStables(demoCoinIds(added));
+    expect(list.coins.map((c) => c.symbol)).toEqual(["tUSDA", "tDJED", "tUSDM", "tUSDC", "tUSDT"]);
+    expect(vetAll(list).every((v) => v.ok)).toBe(true);
+  });
+
+  it("read their feeds from a second feed policy, sharing the first set's ADA/USD", () => {
+    expect(() => demoFeed(d, "C3-USDC-USD")).toThrow(/demo-add-stables/);
+    const s = demoScripts(added);
+    expect(s.extraFeedPolicy).toBeDefined();
+    expect(s.extraFeedPolicy).not.toBe(s.feedPolicy);
+    const usdc = demoPricedAsset(added, "USDC", r(97, 100));
+    expect(usdc.sources[0].primary.token.policy).toBe(s.extraFeedPolicy);
+    expect(usdc.sources[1].quote!.token.policy).toBe(s.feedPolicy);
+    expect(demoCoin(added, "USDT").policy).toBe(s.coinPolicy);
   });
 });

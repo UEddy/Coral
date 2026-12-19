@@ -261,10 +261,11 @@ export const MAINNET_STABLES: StableList = {
 };
 
 // ── Preprod demo ─────────────────────────────────────────────────────────────
-// The demo coins stand in for USDA, DJED and USDM. Each has two demo feeds in
-// the real providers' layouts, each published by its own key.
+// The demo coins stand in for USDA, DJED and USDM, and, once added, for USDC
+// and USDT. Each has two demo feeds in the real providers' layouts, each
+// published by its own key.
 
-export type DemoCoinIds = { USDA: AssetId; DJED: AssetId; USDM: AssetId };
+export type DemoCoinIds = { USDA: AssetId; DJED: AssetId; USDM: AssetId; USDC?: AssetId; USDT?: AssetId };
 
 export function preprodDemoStables(ids: DemoCoinIds): StableList {
   const feeds = (coin: string): FeedListing[] => [
@@ -273,7 +274,7 @@ export function preprodDemoStables(ids: DemoCoinIds): StableList {
   ];
   const coin = (symbol: keyof DemoCoinIds, issuer: string, backing: Backing, kind: string): StableListing => ({
     symbol: `t${symbol}`,
-    asset: ids[symbol],
+    asset: ids[symbol]!,
     decimals: 6,
     issuer,
     backing,
@@ -291,6 +292,8 @@ export function preprodDemoStables(ids: DemoCoinIds): StableList {
       coin("USDA", "demo issuer A", "dollar reserves", "stands in for USDA"),
       coin("DJED", "demo issuer B", "ADA collateral", "stands in for DJED"),
       coin("USDM", "demo issuer C", "dollar reserves", "stands in for USDM"),
+      ...(ids.USDC ? [coin("USDC", "demo issuer D", "dollar reserves", "stands in for USDC (USDCx on Cardano)")] : []),
+      ...(ids.USDT ? [coin("USDT", "demo issuer E", "dollar reserves", "stands in for USDT (USDT0 on Cardano)")] : []),
     ],
   };
 }

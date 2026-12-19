@@ -142,6 +142,7 @@ just -f off-chain/Justfile demo-deploy              # operator: demo coins, pric
 just -f off-chain/Justfile fund <owner address> 1000 1000 0 100   # operator: demo USDA and DJED, and 100 ADA for the reference scripts
 just -f off-chain/Justfile fund <keeper address> 0 0 1000     # operator: demo USDM to the keeper
 just -f off-chain/Justfile feeds-split <second key address>  # operator, optional: hand the Orcfax-style feeds to a second key
+just -f off-chain/Justfile demo-add-stables         # operator, optional: add demo USDC and USDT with their own feeds
 just -f off-chain/Justfile wallet-create 1000 1000  # owner: a guarded wallet holding demo USDA and DJED
 just -f off-chain/Justfile market 0.90 1 1          # each feed key: move the feeds it holds, USDA to $0.90
 just -f off-chain/Justfile keeper                   # keeper: arms USDA

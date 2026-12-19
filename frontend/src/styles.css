@@ -2194,6 +2194,10 @@ footer ul {
   justify-items: start;
 }
 
+.guard-form .guard-choice .guard-coins {
+  justify-self: stretch;
+}
+
 /* The app keeps its footer to one line. */
 .page-app + footer .footer-inner {
   display: flex;

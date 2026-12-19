@@ -10,7 +10,7 @@ import { PREPROD_RUN } from "./preprodRun";
 import { RealOracles } from "./RealOracles";
 import { Replay } from "./Replay";
 import { useReveal } from "./reveal";
-import { Link, usePage } from "./route";
+import { Link, navigate, usePage } from "./route";
 import { WalletPanel } from "./WalletPanel";
 
 const RUN_AT = Date.UTC(2026, 11, 13, 9, 4);
@@ -39,8 +39,10 @@ export function App() {
     const m = lastMine();
     return isComplete(m) ? m : null;
   });
-  const [shown, setShown] = useState<"demo" | "mine">("demo");
-  const spec = shown === "mine" && mine ? mine.spec : deployment.wallet;
+  // The app shows one step at a time: connect, then terms, then signing.
+  const [appStep, setAppStep] = useState<"connect" | "terms">("connect");
+  const [stage, setStage] = useState<"terms" | "sign">("terms");
+  const spec = page === "app" && mine ? mine.spec : deployment.wallet;
 
   const refresh = useCallback(() => {
     loadSnapshot(spec)
@@ -51,10 +53,7 @@ export function App() {
       .catch((e) => setError((e as Error).message));
   }, [spec]);
 
-  const onReady = useCallback((m: MySetup) => {
-    setMine(m);
-    setShown("mine");
-  }, []);
+  const onReady = useCallback((m: MySetup) => setMine(m), []);
 
   useEffect(() => {
     refresh();
@@ -64,6 +63,23 @@ export function App() {
 
   const { conn, installed, connect, error: connectError } = connection;
   const onApp = page === "app";
+  const screen = appStep === "connect" && !conn ? "connect" : stage === "sign" ? "sign" : "terms";
+
+  // Once a wallet connects, the app moves on to the terms.
+  useEffect(() => {
+    if (conn) setAppStep("terms");
+  }, [conn]);
+
+  /** The header's Connect wallet: one wallet connects in place; otherwise the app's first step. */
+  const connectWallet = () => {
+    if (installed.length === 1) {
+      connect(installed[0].id, installed[0].name);
+      return;
+    }
+    setAppStep("connect");
+    if (onApp) window.scrollTo({ top: 0, behavior: "smooth" });
+    else navigate("/app");
+  };
 
   // A shared link to a section (trycoral.vercel.app/#coins) lands on it once the page has rendered.
   useEffect(() => {
@@ -135,41 +151,27 @@ export function App() {
             <img src="/coral.svg" width={26} height={26} alt="" />
             Coral
           </Link>
-          <nav className="nav" aria-label="Sections">
-            {onApp ? (
-              <>
-                <Link to="/">Overview</Link>
-                <a href="#guard">Guard a wallet</a>
-                <a href="#wallet">Wallet and keeper</a>
-              </>
-            ) : (
-              <>
-                <a href="#rules">How it works</a>
-                <a href="#run">Preprod run</a>
-                <a href="#replay">Replay</a>
-                <a href="#coins">Coins</a>
-              </>
-            )}
-          </nav>
+          {!onApp && (
+            <nav className="nav" aria-label="Sections">
+              <a href="#rules">How it works</a>
+              <a href="#run">Preprod run</a>
+              <a href="#replay">Replay</a>
+              <a href="#coins">Coins</a>
+            </nav>
+          )}
           <div className="topbar-status">
             <span className="net" title={`Cardano preprod, read through ${providerName}`}>
               <span className="net-dot" aria-hidden="true" />
               Preprod
             </span>
-            {onApp ? (
-              conn ? (
-                <span className="account" title={conn.address}>
-                  {conn.name} {conn.address.slice(0, 9)}…{conn.address.slice(-4)}
-                </span>
-              ) : installed.length === 1 ? (
-                <button type="button" className="button small" onClick={() => connect(installed[0].id, installed[0].name)}>
-                  Connect {installed[0].name}
-                </button>
-              ) : null
+            {conn ? (
+              <span className="account" title={conn.address}>
+                {conn.name} {conn.address.slice(0, 9)}…{conn.address.slice(-4)}
+              </span>
             ) : (
-              <Link className="button small" to="/app">
-                Get started
-              </Link>
+              <button type="button" className="button small" onClick={connectWallet}>
+                Connect wallet
+              </button>
             )}
           </div>
         </div>
@@ -177,97 +179,77 @@ export function App() {
 
       {onApp ? (
         <main id="top" className="page page-app" key="app">
-          <div className="shell">
-            <section className="app-head" aria-labelledby="app-title">
-              <h1 id="app-title">Guard a wallet on preprod</h1>
-              <p className="lede">
-                Three steps, with test ADA and demo coins only. Your wallet signs every transaction, and you can withdraw from the
-                guarded wallet at any time.
-              </p>
-              <ol className="setup-steps">
-                <li className={conn ? "done" : "current"}>
-                  <h2>Connect a wallet</h2>
-                  <p>A CIP-30 wallet such as Eternl or Lace, set to preprod.</p>
-                  <div className="setup-action">
-                    {conn ? (
-                      <span className="setup-ok">
-                        Connected: {conn.name} {conn.address.slice(0, 9)}…{conn.address.slice(-4)}
-                      </span>
-                    ) : installed.length ? (
-                      installed.map((w) => (
-                        <button key={w.id} type="button" className="button small" onClick={() => connect(w.id, w.name)}>
-                          Connect {w.name}
-                        </button>
-                      ))
-                    ) : (
-                      <span className="setup-note">No wallet found in this browser. Install Eternl or Lace, then reload.</span>
-                    )}
-                    {connectError && <span className="setup-error">{connectError}</span>}
+          <div className="flow">
+            <h1 className="sr-only">Get started with Coral</h1>
+            <ol className="stepper" aria-label="Progress">
+              {(["connect", "terms", "sign"] as const).map((st, i) => {
+                const order = ["connect", "terms", "sign"].indexOf(screen);
+                const state = (conn && st === "connect") || i < order ? "done" : st === screen ? "current" : "";
+                return (
+                  <li key={st} className={state} aria-current={st === screen ? "step" : undefined}>
+                    <span className="stepper-mark" aria-hidden="true" />
+                    {st === "connect" ? "Connect" : st === "terms" ? "Terms" : "Sign"}
+                  </li>
+                );
+              })}
+            </ol>
+
+            {screen === "connect" && (
+              <section className="panel focus-panel connect-screen" aria-labelledby="connect-title">
+                <h2 id="connect-title" className="focus-title">
+                  Connect a wallet
+                </h2>
+                <p className="focus-sub">Coral runs on Cardano preprod, with test ADA only.</p>
+                {installed.length ? (
+                  <div className="wallet-list">
+                    {installed.map((w) => (
+                      <button key={w.id} type="button" className="wallet-option" onClick={() => connect(w.id, w.name)}>
+                        <span>{w.name}</span>
+                        <span className="wallet-go">Connect</span>
+                      </button>
+                    ))}
                   </div>
-                </li>
-                <li className={conn ? "current" : ""}>
-                  <h2>Get test funds</h2>
-                  <p>
-                    About 82 test ADA from the{" "}
-                    <a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">
-                      Cardano faucet
-                    </a>
-                    , and demo coins from the operator through a{" "}
-                    <a href="https://github.com/UEddy/Coral/issues" target="_blank" rel="noreferrer">
-                      GitHub issue
-                    </a>
-                    .
+                ) : (
+                  <p className="focus-note">
+                    No wallet in this browser yet. Install Eternl or Lace, set it to preprod, then reload this page.
                   </p>
-                </li>
-                <li>
-                  <h2>Set your terms and sign</h2>
-                  <p>Pick the coins, the line, the floor and the payout coin, then sign three transactions.</p>
-                  <div className="setup-action">
-                    <a className="button quiet small" href="#guard">
-                      Go to the form
-                    </a>
-                  </div>
-                </li>
-              </ol>
-            </section>
+                )}
+                {connectError && <p className="status error">{connectError}</p>}
+                <button type="button" className="link-button" onClick={() => setAppStep("terms")}>
+                  Set your terms first
+                </button>
+              </section>
+            )}
 
-            <section className="block" id="guard" aria-labelledby="guard-title">
-              <div className="block-head" data-reveal>
-                <h2 id="guard-title">Choose your terms</h2>
-                <p className="lede">
-                  Choose from the vetted preprod list. Nothing is sent until your wallet asks you to sign, and each signature
-                  waits for the one before it to reach a block.
-                </p>
-              </div>
-              <GuardSetup connection={connection} onReady={onReady} />
-            </section>
-
-            <section className="block" id="wallet" aria-labelledby="wallet-title">
-              <div className="block-head" data-reveal>
-                <h2 id="wallet-title">Wallet and keeper</h2>
-                <p className="lede">
-                  The demo wallet, or yours once it is set up. Its owner can always withdraw. Anyone else can only arm, disarm
-                  or swap, on the terms the contract checks.
-                </p>
-              </div>
-              {mine && (
-                <div className="toggle wallet-switch" role="group" aria-label="Which wallet to show">
-                  <button type="button" aria-pressed={shown === "demo"} onClick={() => setShown("demo")}>
-                    Demo wallet
-                  </button>
-                  <button type="button" aria-pressed={shown === "mine"} onClick={() => setShown("mine")}>
-                    Your wallet
-                  </button>
-                </div>
-              )}
-              <WalletPanel
-                snap={snap}
-                refresh={refresh}
-                spec={spec}
+            <div hidden={screen === "connect"}>
+              <GuardSetup
                 connection={connection}
-                title={shown === "mine" && mine ? "Your guarded wallet on preprod" : "Demo wallet on preprod"}
+                onReady={onReady}
+                onStage={setStage}
+                onConnectStep={() => setAppStep("connect")}
               />
-            </section>
+            </div>
+
+            {mine && screen === "sign" && (
+              <section className="flow-after" aria-labelledby="mine-title">
+                <h2 id="mine-title" className="flow-after-title">
+                  Your guarded wallet
+                </h2>
+                <WalletPanel snap={snap} refresh={refresh} spec={spec} connection={connection} title="Holdings" />
+              </section>
+            )}
+
+            <p className="flow-help">
+              Need test funds? Use the{" "}
+              <a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">
+                preprod faucet
+              </a>{" "}
+              for ADA, and ask for demo coins in a{" "}
+              <a href="https://github.com/UEddy/Coral/issues" target="_blank" rel="noreferrer">
+                GitHub issue
+              </a>
+              .
+            </p>
           </div>
         </main>
       ) : (
@@ -388,6 +370,19 @@ export function App() {
                     </ol>
                   </details>
                 ))}
+              </div>
+            </section>
+
+            <section className="block" id="wallet" aria-labelledby="wallet-title">
+              <div className="block-head" data-reveal>
+                <h2 id="wallet-title">The demo wallet, live</h2>
+                <p className="lede">
+                  The wallet from that run, read from preprod now. Its owner can always withdraw. Anyone else can only arm,
+                  disarm or swap, on the terms the contract checks.
+                </p>
+              </div>
+              <div data-reveal>
+                <WalletPanel snap={snap} refresh={refresh} spec={spec} connection={connection} title="Demo wallet on preprod" />
               </div>
             </section>
 

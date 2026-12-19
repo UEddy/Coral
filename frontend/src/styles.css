@@ -1991,157 +1991,210 @@ footer ul {
   border-top: 0;
 }
 
-/* ---------------------------------------------------------------- get started page */
+/* ---------------------------------------------------------------- get started flow
+   One step per screen: a narrow column, one title, one primary action. */
 
-.app-head {
-  padding: clamp(2.5rem, 6vw, 4.5rem) 0 0;
+.flow {
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 6vw, 3.5rem) var(--gutter) clamp(3rem, 8vw, 5rem);
 }
 
-.app-head h1 {
-  font-size: clamp(2.3rem, 4.8vw, 3.6rem);
-  font-weight: 600;
-  font-stretch: 82%;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  margin: 0 0 1rem;
-  max-width: 16ch;
-}
-
-.app-head .lede {
-  margin: 0 0 2.25rem;
-  max-width: 54ch;
-  color: var(--slate);
-  font-size: 1.125rem;
-}
-
-.setup-steps {
+.stepper {
   list-style: none;
-  margin: 0;
+  margin: 0 0 1.5rem;
   padding: 0;
-  counter-reset: setup;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.setup-steps li {
-  counter-increment: setup;
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: 0.4rem;
-  padding: 1.4rem 1.5rem 1.5rem;
-}
-
-.setup-steps li + li {
-  border-left: 1px solid var(--rule);
-}
-
-.setup-steps li::before {
-  content: counter(setup);
-  display: grid;
-  place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 50%;
-  border: 1px solid var(--rule);
-  font-size: 0.875rem;
-  font-weight: 600;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 550;
   color: var(--slate);
-  margin-bottom: 0.5rem;
 }
 
-.setup-steps li.current::before {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface);
-  animation: current-ring 2.6s ease-out infinite;
+.stepper li {
+  display: grid;
+  gap: 0.5rem;
 }
 
-.setup-steps li.done::before {
-  content: "\2713";
-  border-color: var(--tide);
-  background: var(--tide);
-  color: var(--surface);
+.stepper-mark {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+  position: relative;
 }
 
-/* A progress rule across the top of the step that is next. */
-.setup-steps li.current::after {
+.stepper-mark::after {
   content: "";
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
+  inset: 0;
   background: var(--ink);
+  transform: scaleX(0);
   transform-origin: left;
-  animation: rule-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s both;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-@keyframes current-ring {
-  0% {
-    box-shadow: 0 0 0 0 rgba(11, 36, 48, 0.28);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 9px rgba(11, 36, 48, 0);
-  }
+.stepper li.current {
+  color: var(--ink);
 }
 
-@keyframes rule-in {
-  from {
-    transform: scaleX(0);
-  }
+.stepper li.current .stepper-mark::after {
+  transform: scaleX(0.5);
 }
 
-.setup-steps h2 {
-  font-size: 1.125rem;
+.stepper li.done .stepper-mark::after {
+  transform: scaleX(1);
+  background: var(--tide);
+}
+
+.focus-panel {
+  padding: clamp(1.4rem, 4vw, 2.25rem);
+  animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.focus-title {
+  font-size: clamp(1.6rem, 4vw, 2rem);
   font-weight: 600;
-  letter-spacing: -0.01em;
-  margin: 0;
+  font-stretch: 85%;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin: 0 0 0.5rem;
 }
 
-.setup-steps p {
-  margin: 0;
+.focus-sub {
+  margin: 0 0 1.75rem;
   color: var(--slate);
+  font-size: 1rem;
+}
+
+.focus-note {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  font-size: 0.9375rem;
+  color: var(--slate);
+}
+
+.focus-footer {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.cost-line {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+.button.wide {
+  width: 100%;
+  min-height: 3.1rem;
+  font-size: 1rem;
+}
+
+.focus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.focus-foot {
+  margin: 1.5rem 0 0;
   font-size: 0.9375rem;
 }
 
-.setup-action {
+.wallet-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.wallet-option {
+  appearance: none;
+  font: inherit;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
   align-items: center;
-  margin-top: 0.75rem;
-}
-
-.setup-ok {
-  font-size: 0.875rem;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1.0625rem;
   font-weight: 600;
-  color: var(--tide-ink);
-  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
 }
 
-.setup-note {
+.wallet-option:hover {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+
+.wallet-go {
+  font-size: 0.875rem;
+  color: var(--tide-ink);
+}
+
+.link-button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-top: 1.5rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--slate);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--ink);
+}
+
+.connect-screen .status {
+  margin-top: 1rem;
+}
+
+.flow-after {
+  margin-top: 2.5rem;
+}
+
+.flow-after-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 1rem;
+}
+
+.flow-help {
+  margin: 2rem 0 0;
+  text-align: center;
   font-size: 0.875rem;
   color: var(--slate);
 }
 
-.setup-error {
-  flex-basis: 100%;
-  font-size: 0.875rem;
-  color: var(--signal-ink);
+.guard-form .guard-fieldset {
+  gap: 1.5rem;
 }
 
-@media (max-width: 48rem) {
-  .setup-steps {
-    grid-template-columns: 1fr;
-  }
-  .setup-steps li + li {
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
+.guard-form .guard-choice {
+  display: grid;
+}
+
+.guard-steps .steps {
+  margin-bottom: 0;
 }
 
 /* ---------------------------------------------------------------- motion
@@ -2276,28 +2329,6 @@ footer ul {
 .cta-wave path + path {
   animation-duration: 22s;
   animation-direction: reverse;
-}
-
-/* Get started: the three steps come in one after another. */
-.app-head > * {
-  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.app-head > :nth-child(2) {
-  animation-delay: 0.07s;
-}
-
-.setup-steps li {
-  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: 0.15s;
-}
-
-.setup-steps li:nth-child(2) {
-  animation-delay: 0.25s;
-}
-
-.setup-steps li:nth-child(3) {
-  animation-delay: 0.35s;
 }
 
 /* Scroll reveal, only once JavaScript has said motion is on. */

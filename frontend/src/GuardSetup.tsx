@@ -429,10 +429,16 @@ export function GuardSetup({ connection, onReady }: { connection: Connection; on
             the panel above.
           </p>
         ) : (
-          <p className="note">
+          <>
+            <p className="cost">
+              <b>About 82 test ADA in all.</b> About 69 of it stays on chain for good with the two parked scripts, 5 stays in
+              the wallet, and 4 pays two stake deposits.
+            </p>
+            <p className="note">
             Your wallet asks you to sign each one. Each waits for the one before it to reach a block, about 20 seconds to a
             minute on preprod. If you stop part-way, this browser remembers where.
-          </p>
+            </p>
+          </>
         )}
         <ol className="steps">
           {shownSteps.map((s) => {
@@ -475,8 +481,7 @@ export function GuardSetup({ connection, onReady }: { connection: Connection; on
           </p>
         ) : (
           <p className="note">
-            The three steps cost about 82 test ADA. About 69 of it stays on chain for good with the two parked scripts, 5 stays
-            in the wallet, and 4 pays two stake deposits. Demo coins come from the operator: ask for some in a{" "}
+            Demo coins come from the operator: ask for some in a{" "}
             <a href="https://github.com/UEddy/Coral/issues" target="_blank" rel="noreferrer">
               GitHub issue
             </a>

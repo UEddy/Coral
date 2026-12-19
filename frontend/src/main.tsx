@@ -1,6 +1,5 @@
 import "./polyfills";
-import "@fontsource-variable/bricolage-grotesque/wdth.css";
-import "@fontsource-variable/public-sans";
+import "@fontsource-variable/instrument-sans/wdth.css";
 import "./styles.css";
 
 import { StrictMode } from "react";

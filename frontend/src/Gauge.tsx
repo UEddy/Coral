@@ -26,7 +26,7 @@ export function Gauge({ g }: { g: GaugeData }) {
   return (
     <div className={`gauge ${below ? "is-below" : ""}`}>
       <div className="gauge-head">
-        <span className="coin">{g.coin}</span>
+        <span className="gauge-coin">{g.coin}</span>
         <span className="role">{g.role === "haven" ? "pays out" : "watched"}</span>
         <span className="price">{usd(price)}</span>
       </div>

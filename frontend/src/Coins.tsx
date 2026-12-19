@@ -37,7 +37,7 @@ const depthScale = (list: StableList) =>
 
 function Mark({ pass }: { pass: boolean }) {
   return (
-    <span className={pass ? "mark pass" : "mark fail"}>
+    <span className={pass ? "check pass" : "check fail"}>
       <span className="sr-only">{pass ? "Passes: " : "Fails: "}</span>
     </span>
   );
@@ -58,7 +58,7 @@ function CoinRow({ c, list, scale }: { c: StableListing; list: StableList; scale
   const pool = deepestPool(c);
   const havens = v.ok ? havenChoices(c, list) : [];
   return (
-    <li className={v.ok ? "coin ok" : "coin"}>
+    <li className={v.ok ? "coin-row ok" : "coin-row"}>
       <div className="coin-id">
         <b>{c.symbol}</b>
         <span>

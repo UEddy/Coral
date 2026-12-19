@@ -58,53 +58,69 @@ export function App() {
     return () => clearInterval(id);
   }, [refresh]);
 
+  const { conn, installed, connect } = connection;
+
   return (
     <>
-      <div className="shell">
-        <header className="topbar">
-          <a className="wordmark" href="#top">
-            <img src="/coral.svg" width={28} height={28} alt="" />
+      <header className="topbar">
+        <div className="topbar-inner">
+          <a className="wordmark" href="#top" aria-label="Coral, back to the top">
+            <img src="/coral.svg" width={26} height={26} alt="" />
             Coral
           </a>
-          <span className="network">Cardano preprod, read through {providerName}</span>
-        </header>
+          <nav className="nav" aria-label="Sections">
+            <a href="#rules">How it works</a>
+            <a href="#run">Preprod run</a>
+            <a href="#replay">Replay</a>
+            <a href="#guard">Guard a wallet</a>
+            <a href="#coins">Coins</a>
+          </nav>
+          <div className="topbar-status">
+            <span className="net" title={`Cardano preprod, read through ${providerName}`}>
+              <span className="net-dot" aria-hidden="true" />
+              Preprod
+            </span>
+            {conn ? (
+              <span className="account" title={conn.address}>
+                {conn.name} {conn.address.slice(0, 9)}…{conn.address.slice(-4)}
+              </span>
+            ) : installed.length === 1 ? (
+              <button type="button" className="button small" onClick={() => connect(installed[0].id, installed[0].name)}>
+                Connect {installed[0].name}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </header>
 
-        <main id="top">
-          <div className="hero-wrap">
+      <main id="top">
+        <div className="hero-band">
+          <div className="shell hero-wrap">
             <section className="hero" aria-labelledby="hero-title">
               <h1 id="hero-title">Your stablecoins step aside when they lose their peg.</h1>
-              <p>
+              <p className="hero-sub">
                 Coral watches the stablecoins in your Cardano smart wallet. When two price sources both put one at or below
                 your line, a keeper can swap that coin out in limited amounts for a healthy one, paid to you in the same transaction.
               </p>
               <div className="actions">
-                <a className="button" href="#wallet">
-                  Try the demo wallet
+                <a className="button" href="#guard">
+                  Guard a wallet
                 </a>
-                <a className="button quiet" href="#replay">
-                  Replay a real depeg
+                <a className="button quiet" href="#run">
+                  See the preprod run
                 </a>
               </div>
-              <ol className="hero-steps" aria-label="How Coral acts">
-                <li>
-                  <a href="#rules"><b>Arm</b></a> when both sources are at or below your line
-                </li>
-                <li>
-                  <a href="#rules"><b>Wait</b></a> out the delay for newer readings
-                </li>
-                <li>
-                  <a href="#rules"><b>Swap out</b></a> in slices, never under your floor
-                </li>
-                <li>
-                  <a href="#rules"><b>Disarm</b></a> once the price is back
-                </li>
-              </ol>
+              <p className="disclosure">
+                Preprod testnet only. Unaudited hackathon code: do not hold real value in it. Read the{" "}
+                <a href="https://github.com/UEddy/Coral/blob/main/spec/coral.md">specification</a> or the{" "}
+                <a href="https://github.com/UEddy/Coral">source</a>.
+              </p>
             </section>
 
             <section className="gauges" aria-labelledby="board-title" aria-live="polite">
               <div className="gauges-head">
                 <h2 id="board-title">{view === "recorded" ? "During the preprod depeg" : "Demo feeds on preprod"}</h2>
-                <div className="toggle" role="group" aria-label="Which prices to show">
+                <div className="toggle on-dark" role="group" aria-label="Which prices to show">
                   <button type="button" aria-pressed={view === "recorded"} onClick={() => setView("recorded")}>
                     {RUN_LABEL}
                   </button>
@@ -126,37 +142,176 @@ export function App() {
                 </>
               ) : (
                 <>
-              <p className="live-line">
-                <span>
-                  {snap && deployment.demo && !error ? (
-                    <>
-                      <span className="live-dot" aria-hidden="true" />
-                      Updated {clock(snap.gauges[0]?.updated ?? snap.now)}
-                    </>
-                  ) : deployment.demo && !error ? (
-                    "Reading the feeds…"
-                  ) : (
-                    ""
+                  <p className="live-line">
+                    {snap && deployment.demo && !error ? (
+                      <>
+                        <span className="live-dot" aria-hidden="true" />
+                        Updated {clock(snap.gauges[0]?.updated ?? snap.now)}
+                      </>
+                    ) : deployment.demo && !error ? (
+                      "Reading the feeds…"
+                    ) : (
+                      ""
+                    )}
+                  </p>
+                  {!deployment.demo && <p className="note">The demo feeds are not deployed on preprod yet.</p>}
+                  {error && <p className="status error">Could not read preprod: {error}</p>}
+                  {snap?.gauges.map((g) => <Gauge key={g.coin} g={g} />)}
+                  {snap && (
+                    <p className="sources-key">
+                      Ticks above the track show the Charli3-style source, ticks below the Orcfax-style one. Coral acts on the
+                      more cautious of the two.
+                    </p>
                   )}
-                </span>
-              </p>
-              {!deployment.demo && <p className="note">The demo feeds are not deployed on preprod yet.</p>}
-              {error && <p className="status error">Could not read preprod: {error}</p>}
-              {snap?.gauges.map((g) => <Gauge key={g.coin} g={g} />)}
-              {snap && (
-                <p className="sources-key">
-                  Ticks above the track show the Charli3-style source, ticks below the Orcfax-style one. Coral acts on the
-                  more cautious of the two.
-                </p>
-              )}
                 </>
               )}
             </section>
           </div>
+        </div>
+
+        <div className="shell">
+          <section className="block" id="rules" aria-labelledby="rules-title">
+            <div className="block-head">
+              <h2 id="rules-title">What Coral checks before it acts</h2>
+              <p className="lede">
+                The wallet's contract enforces these rules, so no keeper can skip them. If both price sources lied together,
+                your floor caps the damage: below it, Coral stops selling and leaves the decision to you.
+              </p>
+            </div>
+            <ol className="rules">
+              <li>
+                <h3>Arm</h3>
+                <p>Both price sources, on readings no more than one window old, agree within 1% and put the coin at or below your line. Nothing moves yet.</p>
+              </li>
+              <li>
+                <h3>Wait</h3>
+                <p>
+                  The arm delay runs out and the oracles publish again. A swap is priced only from readings made after the arm and no more than one window old, so the reading that armed
+                  can never sell. The clock starts at the latest time the arm could land.
+                </p>
+              </li>
+              <li className="acts">
+                <h3>Swap out</h3>
+                <p>
+                  Only that coin leaves, up to half the balance per window, and only while both sources price it at or above your floor
+                  (half your line in the demo, and never under a tenth of it). You receive a healthy stablecoin at the cautious price,
+                  less a discount that starts at 0.5% and grows to 3%. The keeper also pays a protocol fee on top (0.1% in the demo); your
+                  payout stays the same.
+                </p>
+              </li>
+              <li>
+                <h3>Disarm</h3>
+                <p>Both sources show the coin above your line again, on readings made after the arm, and the swaps stop.</p>
+              </li>
+            </ol>
+            <div className="rules-after">
+              <p className="after-rules">
+                The cautious price values your coin at the higher of the two sources and the coin you receive at the lower one, never above $1.
+                The full rules and threat model are in the{" "}
+                <a href="https://github.com/UEddy/Coral/blob/main/spec/coral.md">specification</a>.
+              </p>
+              <RealOracles />
+            </div>
+          </section>
+
+          <section className="block" id="run" aria-labelledby="run-title">
+            <div className="block-head">
+              <h2 id="run-title">A depeg, run on preprod</h2>
+              <p className="lede">
+                On 13 December two feed keys, one per price source, moved the demo USDA feeds, and a keeper with its own key
+                did the rest. Each keeper and owner transaction passed the guard on chain.
+              </p>
+            </div>
+            {RUN_PHASES.map((phase, i) => (
+              <details key={phase.title} className="run-phase" open={i === 0 && wide}>
+                <summary>
+                  <strong>{phase.title}</strong> <span>{phase.steps.length} steps</span>
+                </summary>
+                <ol className="run">
+                  {phase.steps.map((r) => (
+                    <li key={r.tx} className={r.kind}>
+                      <span className="who">{r.kind === "keeper" ? "Keeper" : r.kind === "owner" ? "Owner" : "Feeds"}</span>
+                      <span className="what">
+                        <strong>{r.step}</strong>
+                        <span>{r.detail}</span>
+                      </span>
+                      <span className="txs">
+                        {[r.tx, ...(r.tx2 ? [r.tx2] : [])].map((h) => (
+                          <a key={h} className="tx" href={`https://preprod.cardanoscan.io/transaction/${h}`} target="_blank" rel="noreferrer">
+                            {h.slice(0, 8)}…{h.slice(-4)}
+                          </a>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ))}
+          </section>
+
+          <section className="block" id="replay" aria-labelledby="replay-title">
+            <div className="block-head">
+              <h2 id="replay-title">Five real depegs, replayed</h2>
+              <p className="lede">
+                Each incident, hour by hour, under Coral's rules, sold into a pool the size of USDA's. Drag the line, pick an
+                incident, or switch to a deep market: the best case for a stop-loss.
+              </p>
+            </div>
+            <Replay />
+          </section>
+
+          <section className="block" id="wallet" aria-labelledby="wallet-title">
+            <div className="block-head">
+              <h2 id="wallet-title">The guarded wallet</h2>
+              <p className="lede">
+                A contracts-library smart wallet with Coral registered as its spender. Its owner can always withdraw. Anyone
+                else can only arm, disarm or swap, on the terms above.
+              </p>
+            </div>
+            {mine && (
+              <div className="toggle wallet-switch" role="group" aria-label="Which wallet to show">
+                <button type="button" aria-pressed={shown === "demo"} onClick={() => setShown("demo")}>
+                  Demo wallet
+                </button>
+                <button type="button" aria-pressed={shown === "mine"} onClick={() => setShown("mine")}>
+                  Your wallet
+                </button>
+              </div>
+            )}
+            <WalletPanel
+              snap={snap}
+              refresh={refresh}
+              spec={spec}
+              connection={connection}
+              title={shown === "mine" && mine ? "Your guarded wallet on preprod" : "Demo wallet on preprod"}
+            />
+          </section>
+
+          <section className="block" id="guard" aria-labelledby="guard-title">
+            <div className="block-head">
+              <h2 id="guard-title">Guard a wallet of your own</h2>
+              <p className="lede">
+                Pick the coins, the line, the floor and the coin you want to be paid in, from the vetted preprod list. Then sign
+                the transactions that create the wallet, with test ADA and demo coins only.
+              </p>
+            </div>
+            <GuardSetup connection={connection} onReady={onReady} />
+          </section>
+
+          <section className="block" id="coins" aria-labelledby="coins-title">
+            <div className="block-head">
+              <h2 id="coins-title">Which stablecoins Coral can guard</h2>
+              <p className="lede">
+                An owner picks from a vetted list, not any token. A coin makes the list when two independent price sources the
+                guard can read publish it, its issuer is still issuing it, and a keeper has a pool deep enough to resell into.
+              </p>
+            </div>
+            <Coins />
+          </section>
 
           <section className="block story" id="why" aria-labelledby="why-title">
-            <h2 id="why-title">Why I built it</h2>
             <div className="story-grid">
+              <h2 id="why-title">Why I built it</h2>
               <div className="story-text">
                 <p>
                   USDA fell to $0.945 in January 2026, DJED to $0.967 in November, and USDA dipped again this month. Each
@@ -180,134 +335,11 @@ export function App() {
               </figure>
             </div>
           </section>
+        </div>
+      </main>
 
-          <section className="block" id="wallet" aria-labelledby="wallet-title">
-            <h2 id="wallet-title">The guarded wallet</h2>
-            <p className="lede">
-              A contracts-library smart wallet with Coral registered as its spender. Its owner can always withdraw. Anyone
-              else can only arm, disarm or swap, on the terms below.
-            </p>
-            {mine && (
-              <div className="toggle wallet-switch" role="group" aria-label="Which wallet to show">
-                <button type="button" aria-pressed={shown === "demo"} onClick={() => setShown("demo")}>
-                  Demo wallet
-                </button>
-                <button type="button" aria-pressed={shown === "mine"} onClick={() => setShown("mine")}>
-                  Your wallet
-                </button>
-              </div>
-            )}
-            <WalletPanel
-              snap={snap}
-              refresh={refresh}
-              spec={spec}
-              connection={connection}
-              title={shown === "mine" && mine ? "Your guarded wallet on preprod" : "Demo wallet on preprod"}
-            />
-          </section>
-
-          <section className="block" id="guard" aria-labelledby="guard-title">
-            <h2 id="guard-title">Guard a wallet of your own</h2>
-            <p className="lede">
-              Pick the coins, the line, the floor and the coin you want to be paid in, from the vetted preprod list. Then sign
-              the transactions that create the wallet, with test ADA and demo coins only.
-            </p>
-            <GuardSetup connection={connection} onReady={onReady} />
-          </section>
-
-          <section className="block" id="run" aria-labelledby="run-title">
-            <h2 id="run-title">A depeg, run on preprod</h2>
-            <p className="lede">
-              On 13 December two feed keys, one per price source, moved the demo USDA feeds, and a keeper with its own key
-              did the rest. Each keeper and owner transaction passed the guard on chain.
-            </p>
-            {RUN_PHASES.map((phase, i) => (
-              <details key={phase.title} className="run-phase" open={i === 0 && wide}>
-                <summary>
-                  <strong>{phase.title}</strong> <span>{phase.steps.length} steps</span>
-                </summary>
-            <ol className="run">
-              {phase.steps.map((r) => (
-                <li key={r.tx} className={r.kind}>
-                  <span className="who">{r.kind === "keeper" ? "Keeper" : r.kind === "owner" ? "Owner" : "Feeds"}</span>
-                  <span className="what">
-                    <strong>{r.step}</strong>
-                    <span>{r.detail}</span>
-                  </span>
-                  <span className="txs">
-                    {[r.tx, ...(r.tx2 ? [r.tx2] : [])].map((h) => (
-                      <a key={h} className="tx" href={`https://preprod.cardanoscan.io/transaction/${h}`} target="_blank" rel="noreferrer">
-                        {h.slice(0, 8)}…{h.slice(-4)}
-                      </a>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ol>
-              </details>
-            ))}
-          </section>
-
-          <section className="block" id="replay" aria-labelledby="replay-title">
-            <h2 id="replay-title">Five real depegs, replayed</h2>
-            <p className="lede">
-              Each incident, hour by hour, under Coral's rules, sold into a pool the size of USDA's. Drag the line, pick an
-              incident, or switch to a deep market: the best case for a stop-loss.
-            </p>
-            <Replay />
-          </section>
-
-          <section className="block" id="rules" aria-labelledby="rules-title">
-            <h2 id="rules-title">What Coral checks before it acts</h2>
-            <p className="lede">
-              The wallet's contract enforces these rules, so no keeper can skip them. If both price sources lied together, your floor caps the damage:
-              below it, Coral stops selling and leaves the decision to you.
-            </p>
-            <ol className="rules">
-              <li>
-                <h3>Arm</h3>
-                <p>Both price sources, on readings no more than one window old, agree within 1% and put the coin at or below your line. Nothing moves yet.</p>
-              </li>
-              <li>
-                <h3>Wait</h3>
-                <p>
-                  The arm delay runs out and the oracles publish again. A swap is priced only from readings made after the arm and no more than one window old, so the reading that armed
-                  can never sell. The clock starts at the latest time the arm could land.
-                </p>
-              </li>
-              <li>
-                <h3>Swap out</h3>
-                <p>
-                  Only that coin leaves, up to half the balance per window, and only while both sources price it at or above your floor
-                  (half your line in the demo, and never under a tenth of it). You receive a healthy stablecoin at the cautious price,
-                  less a discount that starts at 0.5% and grows to 3%. The keeper also pays a protocol fee on top (0.1% in the demo); your
-                  payout stays the same.
-                </p>
-              </li>
-              <li>
-                <h3>Disarm</h3>
-                <p>Both sources show the coin above your line again, on readings made after the arm, and the swaps stop.</p>
-              </li>
-            </ol>
-            <p className="after-rules">
-              The cautious price values your coin at the higher of the two sources and the coin you receive at the lower one, never above $1.
-              The full rules and threat model are in the{" "}
-              <a href="https://github.com/UEddy/Coral/blob/main/spec/coral.md">specification</a>.
-            </p>
-            <RealOracles />
-          </section>
-
-          <section className="block" id="coins" aria-labelledby="coins-title">
-            <h2 id="coins-title">Which stablecoins Coral can guard</h2>
-            <p className="lede">
-              An owner picks from a vetted list, not any token. A coin makes the list when two independent price sources the
-              guard can read publish it, its issuer is still issuing it, and a keeper has a pool deep enough to resell into.
-            </p>
-            <Coins />
-          </section>
-        </main>
-
-        <footer>
+      <footer>
+        <div className="shell footer-inner">
           <div>
             <h2>Coral</h2>
             <p>
@@ -325,8 +357,8 @@ export function App() {
               <li>Koios or Blockfrost for chain data; price histories from Coinbase, Bitstamp and CoinGecko</li>
             </ul>
           </div>
-        </footer>
-      </div>
+        </div>
+      </footer>
     </>
   );
 }

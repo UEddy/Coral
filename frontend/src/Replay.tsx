@@ -175,8 +175,8 @@ export function Replay() {
             onPointerMove={(e) => e.buttons === 1 && drag(e)}
           >
             <rect x={PAD.l} y={py(line) - 12} width={W - PAD.l - PAD.r} height={24} fill="transparent" />
-            <line x1={PAD.l} x2={W - PAD.r} y1={py(line)} y2={py(line)} stroke="var(--coral)" strokeWidth={3} />
-            <rect x={W - PAD.r - 104} y={py(line) - 13} width={104} height={26} rx={13} fill="var(--coral)" />
+            <line x1={PAD.l} x2={W - PAD.r} y1={py(line)} y2={py(line)} stroke="var(--ink)" strokeWidth={2} strokeDasharray="7 5" />
+            <rect x={W - PAD.r - 104} y={py(line) - 13} width={104} height={26} rx={8} fill="var(--ink)" />
             <text x={W - PAD.r - 52} y={py(line) + 5} textAnchor="middle" fontSize={13} fontWeight={600} fill="#fff">
               line ${line.toFixed(2)}
             </text>
